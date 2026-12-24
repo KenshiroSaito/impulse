@@ -8,6 +8,7 @@ Checks: >
   misc-definitions-in-headers,
   misc-unused-parameters,
   modernize-*,
+  -modernize-use-designated-initializers,
   -modernize-use-trailing-return-type,
   performance-*,
   readability-braces-around-statements,
