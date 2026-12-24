@@ -28,7 +28,8 @@ TEST_CASE("FlyCamera stops before looking straight up or down", "[math][camera]"
     for (const float pitch : {100.0F, -100.0F}) {
         FlyCamera camera;
         camera.turn(0.3F, pitch);
-        CHECK(std::abs(camera.forward().y) < 1.0F);
+        const float limit = std::copysign(FlyCamera::max_pitch, pitch);
+        CHECK(difference(camera.forward().y, std::sin(limit)) <= 1e-6F);
         CHECK(difference(length(camera.forward()), 1.0F) <= 1e-6F);
         // The view must still be a proper rotation.
         const Mat4 view = camera.view();
