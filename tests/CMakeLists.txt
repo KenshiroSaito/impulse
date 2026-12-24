@@ -1,6 +1,15 @@
-add_executable(impulse_tests toolchain_test.cpp)
+add_executable(impulse_tests
+  math/aabb_test.cpp
+  math/mat3_test.cpp
+  math/mat4_test.cpp
+  math/math_test_support.hpp
+  math/projection_zero_to_one_test.cpp
+  math/quaternion_test.cpp
+  math/transform_test.cpp
+  math/vec3_test.cpp
+  toolchain_test.cpp)
 impulse_configure_target(impulse_tests)
-target_link_libraries(impulse_tests PRIVATE Catch2::Catch2WithMain glm::glm)
+target_link_libraries(impulse_tests PRIVATE impulse_math Catch2::Catch2WithMain glm::glm)
 
 list(APPEND CMAKE_MODULE_PATH "${catch2_SOURCE_DIR}/extras")
 include(Catch)
