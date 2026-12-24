@@ -5,7 +5,10 @@ else()
 endif()
 configure_file(build_info.hpp.in generated/app/build_info.hpp @ONLY)
 
-add_executable(impulse main.cpp)
+add_executable(impulse
+  camera_controls.cpp camera_controls.hpp
+  demo_scene.cpp demo_scene.hpp
+  main.cpp)
 impulse_configure_target(impulse)
 target_include_directories(impulse PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
-target_link_libraries(impulse PRIVATE impulse_render imgui)
+target_link_libraries(impulse PRIVATE impulse_physics impulse_render imgui)

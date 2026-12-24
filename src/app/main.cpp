@@ -1,5 +1,10 @@
 #include "app/build_info.hpp"
+#include "app/camera_controls.hpp"
+#include "app/demo_scene.hpp"
+#include "math/fly_camera.hpp"
+#include "physics/fixed_timestep.hpp"
 #include "render/gl_check.hpp"
+#include "render/renderer.hpp"
 
 #include <glad/gl.h>
 
@@ -10,6 +15,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <exception>
 #include <memory>
 
 namespace impulse::app {
@@ -75,15 +81,36 @@ WindowPtr create_window() {
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 1);
     glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GLFW_TRUE);
+    glfwWindowHint(GLFW_SAMPLES, 4);
     return WindowPtr{glfwCreateWindow(initial_width, initial_height, "Impulse", nullptr, nullptr)};
 }
 
-void draw_panel(GLFWwindow* window, const GlInfo& gl) {
+/// Everything that lives from the start of the main loop to its end.
+struct App {
+    render::Renderer renderer;
+    math::FlyCamera camera{{0.0F, 2.5F, 9.0F}, 0.0F, -0.15F};
+    CameraControls controls;
+    physics::FixedTimestep timestep;
+    DemoScene scene;
+    double last_frame_time = 0.0;
+    double slowed_until = 0.0;
+};
+
+void draw_panel(GLFWwindow* window, const GlInfo& gl, const App& app) {
     ImGui::SetNextWindowPos(ImVec2(16.0F, 16.0F), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(440.0F, 0.0F), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Impulse")) {
         ImGui::Text("%.1f FPS", static_cast<double>(ImGui::GetIO().Framerate));
-        if (ImGui::CollapsingHeader("Build", ImGuiTreeNodeFlags_DefaultOpen)) {
+        if (app.last_frame_time < app.slowed_until) {
+            ImGui::SameLine();
+            ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.1F, 1.0F), "Slowed");
+        }
+        if (ImGui::CollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::TextUnformatted("Right mouse button: look around\n"
+                                   "W A S D: move    E / Q: up / down\n"
+                                   "Shift: faster");
+        }
+        if (ImGui::CollapsingHeader("Build")) {
             int window_width = 0;
             int window_height = 0;
             int framebuffer_width = 0;
@@ -105,21 +132,40 @@ void draw_panel(GLFWwindow* window, const GlInfo& gl) {
     ImGui::End();
 }
 
-void render_frame(GLFWwindow* window, const GlInfo& gl) {
+void simulate(App& app, double frame_seconds) {
+    const int steps = app.timestep.advance(frame_seconds);
+    for (int i = 0; i < steps; ++i) {
+        app.scene.step(app.timestep.step());
+    }
+    if (app.timestep.slowed()) {
+        constexpr double badge_seconds = 1.0; // long enough to notice
+        app.slowed_until = app.last_frame_time + badge_seconds;
+    }
+}
+
+void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
+    const double now = glfwGetTime();
+    const double frame_seconds = now - app.last_frame_time;
+    app.last_frame_time = now;
+
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplGlfw_NewFrame();
     ImGui::NewFrame();
-    draw_panel(window, gl);
+    app.controls.update(window, app.camera, static_cast<float>(frame_seconds));
+    simulate(app, frame_seconds);
+    draw_panel(window, gl, app);
     ImGui::Render();
 
-    // The framebuffer is larger than the window on Retina displays.
+    // In pixels: larger than the window on Retina displays, and zero while it is minimised.
     int width = 0;
     int height = 0;
     glfwGetFramebufferSize(window, &width, &height);
-    IMPULSE_GL_CHECK(glViewport(0, 0, width, height));
-    IMPULSE_GL_CHECK(glClearColor(0.10F, 0.12F, 0.15F, 1.0F));
-    IMPULSE_GL_CHECK(glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT));
-    IMPULSE_GL_CHECK(ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()));
+    if (width > 0 && height > 0) {
+        app.renderer.begin_frame(width, height, app.camera);
+        app.renderer.draw_ground();
+        app.scene.draw(app.renderer, app.timestep.alpha());
+        IMPULSE_GL_CHECK(ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()));
+    }
     glfwSwapBuffers(window);
 }
 
@@ -148,9 +194,12 @@ int run() {
                 gl.version);
 
     const ImGuiSession imgui(window.get());
+    App app;
+    glfwPollEvents(); // shows the window, which takes long enough to look like a slow frame
+    app.last_frame_time = glfwGetTime();
     while (glfwWindowShouldClose(window.get()) == GLFW_FALSE) {
         glfwPollEvents();
-        render_frame(window.get(), gl);
+        run_frame(window.get(), gl, app);
     }
     return EXIT_SUCCESS;
 }
@@ -159,5 +208,10 @@ int run() {
 } // namespace impulse::app
 
 int main() {
-    return impulse::app::run();
+    try {
+        return impulse::app::run();
+    } catch (const std::exception& error) {
+        std::fprintf(stderr, "Impulse stopped: %s\n", error.what());
+        return EXIT_FAILURE;
+    }
 }
