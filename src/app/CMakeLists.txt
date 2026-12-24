@@ -1,0 +1,11 @@
+if(IMPULSE_SANITIZE)
+  set(IMPULSE_SANITIZERS "address, undefined")
+else()
+  set(IMPULSE_SANITIZERS "none")
+endif()
+configure_file(build_info.hpp.in generated/app/build_info.hpp @ONLY)
+
+add_executable(impulse main.cpp)
+impulse_configure_target(impulse)
+target_include_directories(impulse PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_link_libraries(impulse PRIVATE impulse_render imgui)
