@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.preset }} (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-24.04]
+        preset: [debug, release, asan]
+        include:
+          - os: ubuntu-24.04
+            preset: tidy
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Clang 23 and the GLFW build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          # The same major version as clang-tidy in tools/requirements.txt.
+          sudo wget -qO /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key
+          echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" | sudo tee /etc/apt/sources.list.d/llvm.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang-23 libclang-rt-23-dev llvm-23 libwayland-dev libxkbcommon-dev xorg-dev
+          echo "CC=clang-23" >> "$GITHUB_ENV"
+          echo "CXX=clang++-23" >> "$GITHUB_ENV"
+      - name: Install the pinned build tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r tools/requirements.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: Configure, build and test
+        run: cmake --workflow --preset ${{ matrix.preset }}
+
+  format:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned build tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r tools/requirements.txt
+      - name: Check formatting
+        run: git ls-files -z '*.cpp' '*.hpp' ':!third_party' | xargs -0 .venv/bin/clang-format --dry-run --Werror
