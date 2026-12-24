@@ -107,7 +107,8 @@ void draw_panel(GLFWwindow* window, const GlInfo& gl, const App& app) {
         }
         if (ImGui::CollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
             ImGui::TextUnformatted("Right mouse button: look around\n"
-                                   "W A S D: move    E / Q: up / down\n"
+                                   "W A S D: move\n"
+                                   "Space or E: up    Q: down\n"
                                    "Shift: faster");
         }
         if (ImGui::CollapsingHeader("Build")) {
