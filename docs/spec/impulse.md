@@ -20,8 +20,8 @@ A physics sandbox where rigid bodies (spheres and boxes; convex hulls as an exte
 - **Dependencies**: CMake `FetchContent`, pinned to exact release tags (GLFW, Dear ImGui, Catch2, glm). glad is committed.
 - **Tooling**:
   - Warnings as errors on the project's own targets only. Third-party code is included as `SYSTEM` and excluded from clang-tidy.
-  - clang-format and clang-tidy. Xcode does not ship clang-tidy; on macOS use Homebrew's `llvm`.
-  - Presets: `debug`, `release`, `asan` (AddressSanitizer + UndefinedBehaviorSanitizer).
+  - clang-format and clang-tidy. Xcode does not ship clang-tidy. Both tools, CMake and Ninja are pinned in `tools/requirements.txt` and installed from PyPI into `.venv`, on every platform and in CI.
+  - Presets: `debug`, `release`, `asan` (AddressSanitizer + UndefinedBehaviorSanitizer), `tidy` (a debug build that runs clang-tidy).
   - GitHub Actions CI on macOS (arm64) and Linux (x86-64).
 
 ## Architecture
@@ -44,7 +44,8 @@ impulse/
   CMakeLists.txt  CMakePresets.json  .clang-format  .clang-tidy
   CLAUDE.md  README.md  LICENSE
   .github/workflows/ci.yml
-  cmake/                 # warnings, sanitizers, architecture check
+  cmake/                 # warnings, sanitizers, clang-tidy, dependencies, architecture check
+  tools/                 # requirements.txt: pinned build and lint tools
   third_party/glad/      # generated, committed
   src/
     math/                # impulse_math

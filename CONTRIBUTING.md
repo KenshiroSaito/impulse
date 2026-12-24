@@ -44,4 +44,4 @@ Check these at the start of M0, and again whenever the toolchain changes:
 
 ## Decisions changed by measurement
 
-None yet.
+- **2026-12-23, M0: build tools come from PyPI, not Homebrew.** The spec asked for clang-tidy from Homebrew's `llvm`. The Homebrew on the development Mac turned out to be the x86_64 version, and its CMake, running under Rosetta, made clang target x86_64. CMake, Ninja, clang-format and clang-tidy are now pinned in `tools/requirements.txt` and installed into `.venv`; the PyPI builds run natively on arm64.
