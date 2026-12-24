@@ -4,7 +4,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M0 (setup) is done.** The app opens a window with a build information panel. There is no physics yet. Next is M1a, the math library.
+**M1a (math library) is done.** The app opens a window with a build information panel; there is no physics yet. Next is M1b, the simulation loop, camera and rendering.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -35,6 +35,15 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 - **Sanitizers cover the dependencies too**. Mixing instrumented and uninstrumented code gives false container-overflow reports.
 - **CI also builds `release`**, which catches variables that are used only in `assert`.
 - **OpenGL errors**: OpenGL 4.1 has no debug output, so debug builds call `glGetError` after every call wrapped in `IMPULSE_GL_CHECK`.
+
+### Math library
+
+- **Small operations are inline in the headers**, because collision code calls them constantly. Inverses, projections and slerp are in `.cpp` files.
+- **Matrices are one contiguous column-major array**, so they can be passed to OpenGL without conversion. Elements are read as `m(row, column)`.
+- **`normalize` requires a non-zero vector** and asserts it. Where the length can be zero, `normalize_or(v, fallback)` makes the caller choose a direction instead of spreading NaN.
+- **`slerp` takes the shorter arc** and switches to normalised linear interpolation for nearly equal rotations, where dividing by sin θ would fail.
+- **`Transform` has no scale.** Rigid bodies do not scale, and the inverse stays simple. Rendering uses `Mat4::scaling`.
+- **`==` is exact**, which the determinism tests need. Approximate comparison exists only in the tests.
 
 ## License
 
