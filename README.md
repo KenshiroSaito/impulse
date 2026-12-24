@@ -4,7 +4,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M1a (math library) is done.** The app opens a window with a build information panel; there is no physics yet. Next is M1b, the simulation loop, camera and rendering.
+**M1b (loop, camera and rendering) is done.** The app shows spheres and boxes that follow fixed paths; there is no physics yet. Next is M1c, rigid bodies and collisions.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -22,6 +22,8 @@ cmake --workflow --preset debug                   # configure, build and test
 ```
 
 The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorSanitizer) and `tidy` (clang-tidy). The first configuration downloads the dependencies.
+
+In the app, hold the right mouse button to look around, move with W A S D, go up and down with E and Q, and hold Shift to move faster.
 
 If the configuration stops because the compiler does not target arm64, an x86_64 CMake is being used, usually from an Intel Homebrew. Use the one in `.venv` and delete the build directory.
 
@@ -44,6 +46,14 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 - **`slerp` takes the shorter arc** and switches to normalised linear interpolation for nearly equal rotations, where dividing by sin θ would fail.
 - **`Transform` has no scale.** Rigid bodies do not scale, and the inverse stays simple. Rendering uses `Mat4::scaling`.
 - **`==` is exact**, which the determinism tests need. Approximate comparison exists only in the tests.
+
+### Loop and rendering
+
+- **The simulation runs in fixed steps** and the picture is interpolated between the last two, so motion is smooth at any frame rate. It is therefore up to one step (1/60 s) behind.
+- **At most 8 steps run per frame.** Whole steps beyond that are dropped and the panel shows "Slowed"; the fraction of a step is kept, so the interpolation does not jump.
+- **Camera math, mesh generation and the timestep contain no OpenGL** and live in `impulse_math` and `impulse_physics`, where CI can test them. `impulse_render` only uploads and draws.
+- **Shaders are embedded in the program** when it is built, so it runs from any directory.
+- **Colors are linear** in the code and converted to sRGB (gamma 2.2) at the end of the fragment shader.
 
 ## License
 
