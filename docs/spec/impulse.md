@@ -28,9 +28,9 @@ A physics sandbox where rigid bodies (spheres and boxes; convex hulls as an exte
 
 | Target | Kind | May depend on | Notes |
 |---|---|---|---|
-| `impulse_math` | static library | nothing | Vec3, Mat3, Mat4, Quaternion, AABB, transforms |
+| `impulse_math` | static library | nothing | Vec3, Mat3, Mat4, Quaternion, AABB, transforms, fly camera, mesh generation |
 | `impulse_physics` | static library | `impulse_math` | No OpenGL, GLFW, ImGui, file I/O or global state |
-| `impulse_render` | static library | `impulse_math`, OpenGL, GLFW | Meshes, shaders, camera, debug lines |
+| `impulse_render` | static library | `impulse_math`, OpenGL, GLFW | GPU meshes, shaders, renderer, debug lines |
 | `impulse` | executable | all of the above, ImGui | Window, main loop, UI |
 | `impulse_tests` | executable | `impulse_math`, `impulse_physics`, Catch2, glm | Headless; this is what CI runs |
 | `impulse_bench` | executable (M3) | `impulse_math`, `impulse_physics` | Headless benchmarks |

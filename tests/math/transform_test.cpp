@@ -39,3 +39,14 @@ TEST_CASE("Transform inverse undoes the transform", "[math][transform]") {
     }
     CHECK(worst <= 1e-5F);
 }
+
+TEST_CASE("Transform interpolation blends position and orientation", "[math][transform]") {
+    const Vec3 axis{0, 1, 0};
+    const Transform a{.position = {0, 0, 0}, .orientation = from_axis_angle(axis, 0.0F)};
+    const Transform b{.position = {4, 0, -2}, .orientation = from_axis_angle(axis, 1.0F)};
+    CHECK(difference(to_mat4(interpolate(a, b, 0.0F)), to_mat4(a)) <= 1e-6F);
+    CHECK(difference(to_mat4(interpolate(a, b, 1.0F)), to_mat4(b)) <= 1e-6F);
+    const Transform quarter = interpolate(a, b, 0.25F);
+    CHECK(difference(quarter.position, Vec3{1, 0, -0.5F}) <= 1e-6F);
+    CHECK(difference(quarter.orientation, from_axis_angle(axis, 0.25F)) <= 1e-6F);
+}

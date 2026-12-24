@@ -30,3 +30,12 @@ Machine and tools: as for M0. Largest absolute difference in any component over 
 | Quaternion operations against glm | unit quaternions | 1.2e-7 |
 | `slerp` against glm | unit quaternions | 1.8e-7 |
 | Transform against glm | positions up to 5 | 1.9e-6 |
+
+## 2026-12-23: M1b loop and rendering
+
+Machine and tools: as for M0. The scene is the ground, three spheres and two boxes, plus the panel, at 2560 x 1440 with 4x MSAA. Vertical sync was off and `glFinish` ended each frame.
+
+| What | Build | Result |
+|---|---|---|
+| Whole frame, mean of 2,000 frames, 3 runs | release | 2.58 ms, 2.59 ms, 2.78 ms |
+| First frame, which includes showing the window, 2 runs | debug | 83 ms, 67 ms |
