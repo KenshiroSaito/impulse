@@ -23,7 +23,7 @@ cmake --workflow --preset debug                   # configure, build and test
 
 The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorSanitizer) and `tidy` (clang-tidy). The first configuration downloads the dependencies.
 
-In the app, hold the right mouse button to look around, move with W A S D, go up with Space or E and down with Q, and hold Shift to move faster.
+In the app, hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster.
 
 If the configuration stops because the compiler does not target arm64, an x86_64 CMake is being used, usually from an Intel Homebrew. Use the one in `.venv` and delete the build directory.
 

@@ -51,9 +51,10 @@ void CameraControls::update(GLFWwindow* window, math::FlyCamera& camera, float s
         const bool fast =
             is_down(window, GLFW_KEY_LEFT_SHIFT) || is_down(window, GLFW_KEY_RIGHT_SHIFT);
         const bool up = is_down(window, GLFW_KEY_SPACE) || is_down(window, GLFW_KEY_E);
+        const bool down = is_down(window, GLFW_KEY_LEFT_CONTROL) || is_down(window, GLFW_KEY_Q);
         const math::Vec3 direction{
             axis(is_down(window, GLFW_KEY_A), is_down(window, GLFW_KEY_D)),
-            axis(is_down(window, GLFW_KEY_Q), up),
+            axis(down, up),
             axis(is_down(window, GLFW_KEY_S), is_down(window, GLFW_KEY_W)),
         };
         camera.move(direction,
