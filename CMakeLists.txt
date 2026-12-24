@@ -10,6 +10,7 @@ include(Dependencies)
 
 enable_testing()
 add_subdirectory(src/math)
+add_subdirectory(src/physics)
 add_subdirectory(src/render)
 add_subdirectory(src/app)
 add_subdirectory(tests)

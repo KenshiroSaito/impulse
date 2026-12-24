@@ -1,7 +1,9 @@
 add_library(impulse_math STATIC
   aabb.hpp
+  fly_camera.cpp fly_camera.hpp
   mat3.cpp mat3.hpp
   mat4.cpp mat4.hpp
+  mesh_data.cpp mesh_data.hpp
   quaternion.cpp quaternion.hpp
   transform.cpp transform.hpp
   vec3.hpp)

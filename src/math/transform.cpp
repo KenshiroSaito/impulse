@@ -12,6 +12,11 @@ Transform inverse(const Transform& transform) {
     return {.position = -rotate(orientation, transform.position), .orientation = orientation};
 }
 
+Transform interpolate(const Transform& a, const Transform& b, float t) {
+    return {.position = lerp(a.position, b.position, t),
+            .orientation = slerp(a.orientation, b.orientation, t)};
+}
+
 Mat4 to_mat4(const Transform& transform) {
     return Mat4::from_affine(to_mat3(transform.orientation), transform.position);
 }

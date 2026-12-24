@@ -28,6 +28,9 @@ Transform operator*(const Transform& a, const Transform& b);
 
 Transform inverse(const Transform& transform);
 
+/// The pose between `a` (t = 0) and `b` (t = 1).
+Transform interpolate(const Transform& a, const Transform& b, float t);
+
 Mat4 to_mat4(const Transform& transform);
 
 } // namespace impulse::math
