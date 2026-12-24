@@ -4,7 +4,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M0 (setup) is in progress.** The app opens a window with a build information panel. There is no physics yet.
+**M0 (setup) is done.** The app opens a window with a build information panel. There is no physics yet. Next is M1a, the math library.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
