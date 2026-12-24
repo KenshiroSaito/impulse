@@ -13,22 +13,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: ${{ matrix.preset }} (${{ matrix.os }})
+  # One job for all presets, because macOS runners are scarce and jobs waiting for one get cancelled.
+  macos:
+    name: debug, release, asan (macos-26)
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install the pinned build tools
+        id: tools
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet -r tools/requirements.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      # A failing preset does not hide the results of the others.
+      - name: debug
+        run: cmake --workflow --preset debug
+      - name: release
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: cmake --workflow --preset release
+      - name: asan
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' }}
+        run: cmake --workflow --preset asan
+
+  linux:
+    name: ${{ matrix.preset }} (ubuntu-24.04)
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-24.04]
-        preset: [debug, release, asan]
-        include:
-          - os: ubuntu-24.04
-            preset: tidy
-    runs-on: ${{ matrix.os }}
+        preset: [debug, release, asan, tidy]
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - name: Install Clang 23 and the GLFW build dependencies
-        if: runner.os == 'Linux'
         run: |
           # The same major version as clang-tidy in tools/requirements.txt.
           sudo wget -qO /etc/apt/trusted.gpg.d/apt.llvm.org.asc https://apt.llvm.org/llvm-snapshot.gpg.key
