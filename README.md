@@ -2,9 +2,11 @@
 
 A real-time 3D rigid-body physics engine with its own OpenGL renderer, written in C++20 without a game engine or a physics library.
 
+![Spheres fall into a pit and pile up, then contact points, contact normals and velocities are shown](docs/media/spheres.gif)
+
 ## Status
 
-**M1c (rigid bodies and collisions) is done.** The app drops 80 spheres into a pit, where they bounce, roll and pile up. Next is M1d, the UI for spawning objects and changing parameters.
+**M1 (first playable version) is done.** Spheres fall, collide, roll and pile up in a pit, and the panel spawns more of them, changes the parameters and pauses the simulation. Next is M2, box collisions.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -23,9 +25,74 @@ cmake --workflow --preset debug                   # configure, build and test
 
 The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorSanitizer) and `tidy` (clang-tidy). The first configuration downloads the dependencies.
 
-In the app, hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster. The panel can show contact points (yellow), contact normals (cyan) and velocities (pink).
+### Using the app
+
+Hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster.
+
+The panel has these parts:
+
+- **Pause, Step, Reset**: Step advances a paused simulation by one time step. Reset brings back the first scene and keeps the parameters.
+- **Spawn**: adds one sphere with the given radius, mass, position and velocity, or a shower of random ones.
+- **Parameters**: gravity, restitution, friction and the time step.
+- **Debug drawing**: contact points (yellow), contact normals (cyan) and velocities (pink).
+
+Ctrl-click a slider to type a value.
 
 If the configuration stops because the compiler does not target arm64, an x86_64 CMake is being used, usually from an Intel Homebrew. Use the one in `.venv` and delete the build directory.
+
+## How it works
+
+| Library | Contents |
+|---|---|
+| `src/math` | vectors, matrices, quaternions, camera, mesh generation |
+| `src/physics` | bodies, collision detection, contact solver, recording and replay |
+| `src/render` | OpenGL meshes, shaders and lines |
+| `src/app` | window, main loop and panel |
+
+`math` and `physics` know nothing about the window or OpenGL, so CI tests them without a display.
+
+Each time step does the following:
+
+1. Apply the actions that the user queued.
+2. Find the contacts between all spheres and planes.
+3. Add gravity to the velocities.
+4. Solve the contacts: change the velocities so that bodies stop moving into each other.
+5. Move the bodies with the new velocities.
+
+### The collision impulse
+
+Bodies A and B touch at a point. $n$ is the unit normal from B towards A, and $r_A$ and $r_B$ point from the centres of mass to the contact. The material of A at the contact moves with $v_A + \omega_A \times r_A$, so the relative speed along the normal is
+
+$$v_n = n \cdot (v_A + \omega_A \times r_A - v_B - \omega_B \times r_B),$$
+
+which is negative while the bodies approach. A collision is so short that only the contact force matters. Its effect is an impulse $j n$ on A and, by Newton's third law, $-j n$ on B:
+
+$$v_A' = v_A + \frac{j}{m_A} n, \qquad \omega_A' = \omega_A + I_A^{-1}(r_A \times j n),$$
+
+$$v_B' = v_B - \frac{j}{m_B} n, \qquad \omega_B' = \omega_B - I_B^{-1}(r_B \times j n).$$
+
+Put these into the formula for the relative speed. With $n \cdot (\omega \times r) = \omega \cdot (r \times n)$, the new speed is linear in $j$:
+
+$$v_n' = v_n + k j, \qquad k = \frac{1}{m_A} + \frac{1}{m_B} + (r_A \times n) \cdot I_A^{-1}(r_A \times n) + (r_B \times n) \cdot I_B^{-1}(r_B \times n).$$
+
+$1/k$ is the mass that the contact feels. Restitution $e$ demands that the bodies separate at $v_n' = -e v_n$, which gives
+
+$$j = -\frac{(1 + e) v_n}{k}.$$
+
+A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. For two equal spheres that meet head-on with $e = 1$, $r \times n = 0$ and $k = 2/m$, so $j = -m v_n$: they exchange their velocities.
+
+**Friction** works in the same way along a tangent $t$. The impulse that stops the sliding is $j_t = -v_t / k_t$, with $k_t$ defined like $k$. Coulomb's law limits it to $|j_t| \le \mu j$. For a solid sphere of radius $r$ on the ground, $I = \frac{2}{5} m r^2$ gives $k_t = \frac{1}{m} + \frac{r^2}{I} = \frac{7}{2m}$. Stopping the slip therefore takes 2/7 of the momentum, and a sliding sphere ends up rolling at 5/7 of its initial speed. A test checks this.
+
+**Several contacts** affect each other, because an impulse at one contact changes the speeds at its neighbours. The solver goes through all contacts ten times and corrects each impulse in turn. It is in [contact_solver.cpp](src/physics/contact_solver.cpp).
+
+## Known limitations
+
+- Boxes do not collide until M2.
+- Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 2,000 bodies. M3 adds a broad phase.
+- There is no continuous collision detection. The panel limits the speed of new spheres so that they cannot pass through others, but a grazing contact can be missed, and spheres can get faster later.
+- Large piles never come to rest completely (see [Physics](#physics)). M2 adds warm starting and sleeping.
+- There is no rolling resistance, so a sphere on a level floor keeps rolling. The gyroscopic term is ignored.
+- Results are identical only for the same build on the same platform.
 
 ## Design notes
 
@@ -63,8 +130,9 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 - **Friction uses two directions with one shared limit**, μ times the normal impulse, so it is equally strong in every direction.
 - **Restitution and friction are set for the whole world**, which avoids rules for combining the values of two bodies.
 - **Planes are not bodies.** They are infinite, so they cannot go into the broad phase that M3 adds.
-- **User actions are commands** that take effect at the start of a step and are recorded. Replaying them gives a bitwise-identical state.
-- **Simplifications**: every pair of bodies is compared (O(n²)) until M3; the gyroscopic term is ignored; there is no rolling resistance, so a sphere on a level floor keeps rolling; and fast spheres can miss a grazing contact, because there is no continuous collision detection.
+- **User actions are commands** that take effect between two steps and are recorded. Replaying them gives a bitwise-identical state. They are applied while the simulation is paused too, so that the result is visible at once.
+- **New spheres never overlap others.** If the place is taken, the sphere starts above it.
+- **The speed of a new sphere is limited** to the radius of the smallest sphere per time step, the range in which it cannot pass through a resting one.
 
 ## License
 
