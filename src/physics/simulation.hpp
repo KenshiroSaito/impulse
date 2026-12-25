@@ -32,8 +32,12 @@ class Simulation {
 public:
     explicit Simulation(World initial_world);
 
-    /// The command takes effect at the start of the next step.
+    /// The command takes effect in the next step() or apply_commands().
     void queue(const Command& command);
+
+    /// Applies the queued commands without letting time pass, so that a paused simulation shows
+    /// them. Whether this is called or not makes no difference to the steps that follow.
+    void apply_commands();
 
     void step();
 
