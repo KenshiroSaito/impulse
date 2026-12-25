@@ -9,7 +9,12 @@ add_executable(impulse_tests
   math/quaternion_test.cpp
   math/transform_test.cpp
   math/vec3_test.cpp
+  physics/collision_test.cpp
+  physics/contact_solver_test.cpp
   physics/fixed_timestep_test.cpp
+  physics/physics_test_support.hpp
+  physics/rigid_body_test.cpp
+  physics/world_test.cpp
   toolchain_test.cpp)
 impulse_configure_target(impulse_tests)
 target_link_libraries(impulse_tests PRIVATE impulse_physics Catch2::Catch2WithMain glm::glm)
