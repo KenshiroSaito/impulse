@@ -23,9 +23,9 @@ using Shape = std::variant<Sphere, Box>;
 struct BodyDef {
     Shape shape;
     float mass = 1.0F; // 0 makes the body static
-    math::Transform pose;
-    math::Vec3 linear_velocity;
-    math::Vec3 angular_velocity;
+    math::Transform pose{};
+    math::Vec3 linear_velocity{};
+    math::Vec3 angular_velocity{};
 };
 
 struct RigidBody {
