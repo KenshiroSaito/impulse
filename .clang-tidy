@@ -4,6 +4,7 @@ Checks: >
   bugprone-*,
   -bugprone-easily-swappable-parameters,
   clang-analyzer-*,
+  clang-diagnostic-*,
   misc-const-correctness,
   misc-definitions-in-headers,
   misc-unused-parameters,
