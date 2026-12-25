@@ -4,7 +4,9 @@ add_library(impulse_physics STATIC
   fixed_timestep.cpp fixed_timestep.hpp
   plane.hpp
   rigid_body.cpp rigid_body.hpp
+  rolling_stats.hpp
   simulation.cpp simulation.hpp
+  spawn.cpp spawn.hpp
   world.cpp world.hpp)
 impulse_configure_target(impulse_physics)
 target_link_libraries(impulse_physics PUBLIC impulse_math)
