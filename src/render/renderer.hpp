@@ -1,15 +1,17 @@
 #pragma once
 
 #include "math/fly_camera.hpp"
+#include "math/mat4.hpp"
 #include "math/transform.hpp"
 #include "math/vec3.hpp"
 #include "render/gpu_mesh.hpp"
+#include "render/line_batch.hpp"
 #include "render/shader.hpp"
 
 namespace impulse::render {
 
-/// Draws lit spheres, boxes and the ground. Colors are linear RGB. Needs a current OpenGL context
-/// for its whole lifetime.
+/// Draws lit spheres, boxes and the ground, and lines on top of them. Colors are linear RGB. Needs
+/// a current OpenGL context for its whole lifetime.
 class Renderer {
 public:
     Renderer();
@@ -23,6 +25,11 @@ public:
                   const math::Vec3& color);
     /// The horizontal plane y = 0 around the camera, with grid lines every metre.
     void draw_ground();
+    /// For debug drawing: not hidden by other objects. It appears in end_frame().
+    void draw_line(const math::Vec3& from, const math::Vec3& to, const math::Vec3& color);
+
+    /// Call this after the other draw calls of a frame.
+    void end_frame();
 
 private:
     void draw(const GpuMesh& mesh, const math::Transform& transform, const math::Vec3& scale,
@@ -32,7 +39,9 @@ private:
     GpuMesh box_;
     GpuMesh sphere_;
     GpuMesh plane_;
+    LineBatch lines_;
     math::Vec3 camera_position_;
+    math::Mat4 view_projection_;
 
     GLint view_projection_uniform_;
     GLint model_uniform_;

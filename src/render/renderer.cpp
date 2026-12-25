@@ -55,8 +55,9 @@ void Renderer::begin_frame(int width, int height, const math::FlyCamera& camera)
          .near_distance = near_distance,
          .far_distance = far_distance});
     camera_position_ = camera.position();
+    view_projection_ = projection * camera.view();
     shader_.use();
-    set_uniform(view_projection_uniform_, projection * camera.view());
+    set_uniform(view_projection_uniform_, view_projection_);
     set_uniform(camera_position_uniform_, camera_position_);
     set_uniform(to_light_uniform_, math::normalize(light_direction));
     set_uniform(sky_color_uniform_, sky_color);
@@ -77,6 +78,14 @@ void Renderer::draw_ground() {
     set_uniform(is_ground_uniform_, true);
     draw(plane_, below_camera, {ground_size, 1.0F, ground_size}, ground_color);
     set_uniform(is_ground_uniform_, false);
+}
+
+void Renderer::draw_line(const Vec3& from, const Vec3& to, const Vec3& color) {
+    lines_.add(from, to, color);
+}
+
+void Renderer::end_frame() {
+    lines_.draw(view_projection_);
 }
 
 void Renderer::draw(const GpuMesh& mesh, const math::Transform& transform, const Vec3& scale,

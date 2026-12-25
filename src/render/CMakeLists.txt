@@ -1,13 +1,17 @@
 include(EmbedShaders)
 impulse_embed_shaders("${CMAKE_CURRENT_BINARY_DIR}/generated/render/shader_sources.hpp"
   "${PROJECT_SOURCE_DIR}/shaders/lit.vert"
-  "${PROJECT_SOURCE_DIR}/shaders/lit.frag")
+  "${PROJECT_SOURCE_DIR}/shaders/lit.frag"
+  "${PROJECT_SOURCE_DIR}/shaders/line.vert"
+  "${PROJECT_SOURCE_DIR}/shaders/line.frag")
 
 add_library(impulse_render STATIC
   gl_check.cpp gl_check.hpp
   gpu_mesh.cpp gpu_mesh.hpp
+  line_batch.cpp line_batch.hpp
   renderer.cpp renderer.hpp
-  shader.cpp shader.hpp)
+  shader.cpp shader.hpp
+  vertex_attribute.hpp)
 impulse_configure_target(impulse_render)
 target_include_directories(impulse_render
   PUBLIC "${PROJECT_SOURCE_DIR}/src"
