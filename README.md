@@ -4,7 +4,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M1b (loop, camera and rendering) is done.** The app shows spheres and boxes that follow fixed paths; there is no physics yet. Next is M1c, rigid bodies and collisions.
+**M1c (rigid bodies and collisions) is done.** The app drops 80 spheres into a pit, where they bounce, roll and pile up. Next is M1d, the UI for spawning objects and changing parameters.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -23,7 +23,7 @@ cmake --workflow --preset debug                   # configure, build and test
 
 The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorSanitizer) and `tidy` (clang-tidy). The first configuration downloads the dependencies.
 
-In the app, hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster.
+In the app, hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster. The panel can show contact points (yellow), contact normals (cyan) and velocities (pink).
 
 If the configuration stops because the compiler does not target arm64, an x86_64 CMake is being used, usually from an Intel Homebrew. Use the one in `.venv` and delete the build directory.
 
@@ -54,6 +54,17 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 - **Camera math, mesh generation and the timestep contain no OpenGL** and live in `impulse_math` and `impulse_physics`, where CI can test them. `impulse_render` only uploads and draws.
 - **Shaders are embedded in the program** when it is built, so it runs from any directory.
 - **Colors are linear** in the code and converted to sRGB (gamma 2.2) at the end of the fragment shader.
+
+### Physics
+
+- **Overlap is corrected with split impulses, not Baumgarte stabilisation.** The correction is a separate velocity that moves the bodies for one step and is then discarded. Baumgarte adds it to the real velocity, which gives energy to the bodies. Bodies that already separate fast enough are not pushed; without this rule, a ball with restitution 1 dropped from 10 m rose to 10.19 m within two minutes.
+- **A bounce uses the speed before gravity is applied in that step.** Using the speed afterwards added g Δt to every bounce, so a ball with restitution 1 rose higher each time.
+- **Contacts are solved in 10 iterations with accumulated impulses.** Only the total impulse of a contact must push, so later iterations can correct earlier ones. In a pile of 500 spheres this leaves a residual speed of about 0.1 m/s; 40 iterations leave 0.02 m/s. Warm starting (M2) should give this without the extra iterations.
+- **Friction uses two directions with one shared limit**, μ times the normal impulse, so it is equally strong in every direction.
+- **Restitution and friction are set for the whole world**, which avoids rules for combining the values of two bodies.
+- **Planes are not bodies.** They are infinite, so they cannot go into the broad phase that M3 adds.
+- **User actions are commands** that take effect at the start of a step and are recorded. Replaying them gives a bitwise-identical state.
+- **Simplifications**: every pair of bodies is compared (O(n²)) until M3; the gyroscopic term is ignored; there is no rolling resistance, so a sphere on a level floor keeps rolling; and fast spheres can miss a grazing contact, because there is no continuous collision detection.
 
 ## License
 

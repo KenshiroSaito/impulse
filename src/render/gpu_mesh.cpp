@@ -1,6 +1,7 @@
 #include "render/gpu_mesh.hpp"
 
 #include "render/gl_check.hpp"
+#include "render/vertex_attribute.hpp"
 
 #include <cstddef>
 #include <vector>
@@ -13,15 +14,6 @@ template <typename T>
 void upload(GLenum target, const std::vector<T>& values) {
     const auto size = static_cast<GLsizeiptr>(values.size() * sizeof(T));
     IMPULSE_GL_CHECK(glBufferData(target, size, values.data(), GL_STATIC_DRAW));
-}
-
-void enable_vec3_attribute(GLuint index, std::size_t offset) {
-    // OpenGL takes the offset into the bound buffer as a pointer.
-    // NOLINTNEXTLINE(performance-no-int-to-ptr)
-    const void* pointer = reinterpret_cast<const void*>(offset);
-    IMPULSE_GL_CHECK(glEnableVertexAttribArray(index));
-    IMPULSE_GL_CHECK(
-        glVertexAttribPointer(index, 3, GL_FLOAT, GL_FALSE, sizeof(math::Vertex), pointer));
 }
 
 } // namespace
@@ -37,8 +29,8 @@ GpuMesh::GpuMesh(const math::MeshData& data)
     upload(GL_ARRAY_BUFFER, data.vertices);
     IMPULSE_GL_CHECK(glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, index_buffer_));
     upload(GL_ELEMENT_ARRAY_BUFFER, data.indices);
-    enable_vec3_attribute(0, offsetof(math::Vertex, position));
-    enable_vec3_attribute(1, offsetof(math::Vertex, normal));
+    enable_vec3_attribute(0, sizeof(math::Vertex), offsetof(math::Vertex, position));
+    enable_vec3_attribute(1, sizeof(math::Vertex), offsetof(math::Vertex, normal));
     IMPULSE_GL_CHECK(glBindVertexArray(0));
 }
 

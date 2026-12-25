@@ -39,3 +39,30 @@ Machine and tools: as for M0. The scene is the ground, three spheres and two box
 |---|---|---|
 | Whole frame, mean of 2,000 frames, 3 runs | release | 2.58 ms, 2.59 ms, 2.78 ms |
 | First frame, which includes showing the window, 2 runs | debug | 83 ms, 67 ms |
+
+## 2026-12-24: M1c rigid bodies and collisions
+
+Machine and tools: as for M0. The time step is 1/60 s and the solver runs 10 iterations unless noted. All values are from a release build.
+
+| What | Result |
+|---|---|
+| 1,000 elastic collisions without friction: largest relative error of momentum / kinetic energy | 1.7e-7 / 3.3e-7 |
+| Sphere dropped from 2.5 m, 5 s to 15 s later: distance from the surface / speed | at most 0.0050 m / 0 |
+| Restitution 1, dropped from 0.3 m, 2 m and 10 m, 2 minutes: height of the last bounce | 0.300 m, 2.000 m, 10.000 m |
+| Equal spheres of radius r, 0.999 r per step: deepest contact that was missed | 0.062 r |
+
+500 spheres (radius 0.25 m to 0.5 m) in a pit 8 m wide, 20 s of simulation, brute-force broad phase, 1,566 contacts at the end:
+
+| What | Result |
+|---|---|
+| Step time, mean, 3 runs | 1.03 ms, 1.02 ms, 1.03 ms |
+| Step time, mean of the last 10 s, 3 runs | 1.10 ms, 1.10 ms, 1.10 ms |
+| Step time, maximum, 3 runs | 1.19 ms, 1.16 ms, 1.17 ms |
+
+A pile with the same number and range of sizes but other random values, with different numbers of iterations, mean over the last 5 s:
+
+| Iterations | RMS speed | Deepest overlap |
+|---|---|---|
+| 1 | 0.57 m/s | 0.506 m |
+| 10 | 0.11 m/s | 0.031 m |
+| 40 | 0.02 m/s | 0.007 m |
