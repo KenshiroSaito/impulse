@@ -1,0 +1,51 @@
+#include "physics/simulation.hpp"
+
+#include <cstddef>
+#include <utility>
+
+namespace impulse::physics {
+
+Simulation::Simulation(World initial_world)
+    : initial_world_(std::move(initial_world)), world_(initial_world_) {}
+
+void Simulation::queue(const Command& command) {
+    pending_.push_back(command);
+}
+
+void Simulation::step() {
+    for (const Command& command : pending_) {
+        apply(command);
+        recording_.push_back({.step = step_count_, .command = command});
+    }
+    pending_.clear();
+    world_.step();
+    ++step_count_;
+}
+
+void Simulation::apply(const Command& command) {
+    if (const auto* add = std::get_if<AddBody>(&command)) {
+        world_.add_body(add->body);
+    } else if (const auto* change = std::get_if<ChangeSettings>(&command)) {
+        world_.set_settings(change->settings);
+    } else {
+        const WorldSettings settings = world_.settings();
+        world_ = initial_world_;
+        world_.set_settings(settings);
+    }
+}
+
+World replay(const World& initial_world, std::span<const RecordedCommand> recording,
+             std::uint64_t step_count) {
+    Simulation simulation(initial_world);
+    std::size_t next = 0;
+    while (simulation.step_count() < step_count) {
+        while (next < recording.size() && recording[next].step == simulation.step_count()) {
+            simulation.queue(recording[next].command);
+            ++next;
+        }
+        simulation.step();
+    }
+    return simulation.world();
+}
+
+} // namespace impulse::physics
