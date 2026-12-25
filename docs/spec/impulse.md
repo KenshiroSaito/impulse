@@ -135,7 +135,7 @@ Scope:
   - Impulse-based, with restitution and Coulomb friction, including the angular terms. The friction impulse is clamped to μ times the normal impulse.
   - Restitution threshold: below 1.0 m/s of normal approach speed, restitution is treated as 0, so resting bodies do not micro-bounce (*initial*).
   - Positional correction: Baumgarte (β = 0.2) or split impulse, with a penetration slop of 0.005 m (*initial*).
-- **Tunnelling envelope**: there is no continuous collision detection. Sphere–sphere contacts are guaranteed while the relative displacement per step is smaller than the smaller radius. The UI clamps spawn speeds to this envelope.
+- **Tunnelling envelope**: there is no continuous collision detection. While the relative displacement per step is smaller than the smaller radius, spheres cannot pass through each other's centre region: only a grazing contact can be missed, with an overlap below 0.064 r for equal radii r. The UI clamps spawn speeds to this envelope.
 - **Debug drawing** (line renderer): contact points, contact normals and velocity vectors, each toggleable. Moved here from M4 because it is needed while building collisions.
 - **ImGui panel**:
   - Spawn a sphere (radius, mass, initial velocity); spawn a shower of N spheres.
@@ -151,7 +151,7 @@ Scope:
 Done when (*initial* values):
 
 1. A sphere resting on the ground for 10 s stays within the slop of the surface, with speed below 1e-3 m/s.
-2. Head-on and oblique sphere–sphere collisions with restitution 1, friction 0 and no gravity, starting from non-overlapping positions, conserve linear momentum and kinetic energy within a relative error of 1e-4.
+2. Head-on and oblique sphere–sphere collisions with restitution 1, friction 0 and no gravity, starting from non-overlapping positions, conserve linear momentum and kinetic energy within a relative error of 1e-4. The approach speed along the normal is above the restitution threshold.
 3. A sphere moving at the edge of the tunnelling envelope never passes through another sphere, and a sphere at 100 m/s never passes through the ground.
 4. The determinism tests pass.
 5. The step time for 500 spheres in a pit is recorded in `docs/measurements.md` (no target yet; the broad phase is still brute force).
