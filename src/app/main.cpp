@@ -1,8 +1,9 @@
 #include "app/build_info.hpp"
 #include "app/camera_controls.hpp"
-#include "app/demo_scene.hpp"
+#include "app/scene.hpp"
 #include "math/fly_camera.hpp"
 #include "physics/fixed_timestep.hpp"
+#include "physics/simulation.hpp"
 #include "render/gl_check.hpp"
 #include "render/renderer.hpp"
 
@@ -88,15 +89,16 @@ WindowPtr create_window() {
 /// Everything that lives from the start of the main loop to its end.
 struct App {
     render::Renderer renderer;
-    math::FlyCamera camera{{0.0F, 2.5F, 9.0F}, 0.0F, -0.15F};
+    math::FlyCamera camera{{0.0F, 4.5F, 10.0F}, 0.0F, -0.32F};
     CameraControls controls;
     physics::FixedTimestep timestep;
-    DemoScene scene;
+    physics::Simulation simulation{make_scene()};
+    DebugView debug_view;
     double last_frame_time = 0.0;
     double slowed_until = 0.0;
 };
 
-void draw_panel(GLFWwindow* window, const GlInfo& gl, const App& app) {
+void draw_panel(GLFWwindow* window, const GlInfo& gl, App& app) {
     ImGui::SetNextWindowPos(ImVec2(16.0F, 16.0F), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(440.0F, 0.0F), ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Impulse")) {
@@ -110,6 +112,11 @@ void draw_panel(GLFWwindow* window, const GlInfo& gl, const App& app) {
                                    "W A S D: move\n"
                                    "Space or E: up    Left Ctrl or Q: down\n"
                                    "Shift: faster");
+        }
+        if (ImGui::CollapsingHeader("Debug drawing", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Checkbox("Contact points", &app.debug_view.contact_points);
+            ImGui::Checkbox("Contact normals", &app.debug_view.contact_normals);
+            ImGui::Checkbox("Velocities", &app.debug_view.velocities);
         }
         if (ImGui::CollapsingHeader("Build")) {
             int window_width = 0;
@@ -136,7 +143,7 @@ void draw_panel(GLFWwindow* window, const GlInfo& gl, const App& app) {
 void simulate(App& app, double frame_seconds) {
     const int steps = app.timestep.advance(frame_seconds);
     for (int i = 0; i < steps; ++i) {
-        app.scene.step(app.timestep.step());
+        app.simulation.step();
     }
     if (app.timestep.slowed()) {
         constexpr double badge_seconds = 1.0; // long enough to notice
@@ -164,7 +171,9 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     if (width > 0 && height > 0) {
         app.renderer.begin_frame(width, height, app.camera);
         app.renderer.draw_ground();
-        app.scene.draw(app.renderer, app.timestep.alpha());
+        draw_world(app.renderer, app.simulation.world(), app.timestep.alpha());
+        draw_debug(app.renderer, app.simulation.world(), app.timestep.alpha(), app.debug_view);
+        app.renderer.end_frame();
         IMPULSE_GL_CHECK(ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()));
     }
     glfwSwapBuffers(window);
