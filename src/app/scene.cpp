@@ -2,6 +2,7 @@
 
 #include "math/transform.hpp"
 #include "math/vec3.hpp"
+#include "physics/spawn.hpp"
 
 #include <array>
 #include <cstddef>
@@ -13,15 +14,6 @@ namespace impulse::app {
 using math::Vec3;
 
 namespace {
-
-constexpr float pit_half_width = 3.0F;
-constexpr float density = 1000.0F; // kg/m^3
-
-/// The same numbers on every platform, unlike the standard distributions.
-float random_number(std::mt19937& engine, float low, float high) {
-    const float unit = static_cast<float>(engine() >> 8U) / 16777216.0F; // 24 bits
-    return low + (high - low) * unit;
-}
 
 Vec3 body_color(std::size_t index) {
     constexpr std::array colors{Vec3{0.80F, 0.15F, 0.10F}, Vec3{0.10F, 0.35F, 0.75F},
@@ -63,28 +55,11 @@ physics::World make_scene() {
     world.add_plane({.normal = {0.0F, 0.0F, 1.0F}, .offset = -pit_half_width});
     world.add_plane({.normal = {0.0F, 0.0F, -1.0F}, .offset = -pit_half_width});
 
-    // Layers of 4 x 4 spheres, one metre apart so that they do not overlap at the start.
-    constexpr int per_row = 4;
-    constexpr int layers = 5;
     // The scene must be the same in every run.
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed)
-    for (int layer = 0; layer < layers; ++layer) {
-        for (int row = 0; row < per_row; ++row) {
-            for (int column = 0; column < per_row; ++column) {
-                const float radius = random_number(engine, 0.2F, 0.45F);
-                const float shift_x = random_number(engine, -0.05F, 0.05F);
-                const float shift_z = random_number(engine, -0.05F, 0.05F);
-                const Vec3 position{static_cast<float>(column) - 1.5F + shift_x,
-                                    static_cast<float>(layer) + 2.0F,
-                                    static_cast<float>(row) - 1.5F + shift_z};
-                const float volume = 4.18879F * radius * radius * radius;
-                world.add_body({.shape = physics::Sphere{.radius = radius},
-                                .mass = density * volume,
-                                .pose = {.position = position, .orientation = {}},
-                                .linear_velocity = {},
-                                .angular_velocity = {}});
-            }
-        }
+    for (const physics::BodyDef& sphere :
+         physics::sphere_shower(80, pit_half_width, 1.0F, engine)) {
+        world.add_body(sphere);
     }
     return world;
 }

@@ -12,12 +12,16 @@ void Simulation::queue(const Command& command) {
     pending_.push_back(command);
 }
 
-void Simulation::step() {
+void Simulation::apply_commands() {
     for (const Command& command : pending_) {
         apply(command);
         recording_.push_back({.step = step_count_, .command = command});
     }
     pending_.clear();
+}
+
+void Simulation::step() {
+    apply_commands();
     world_.step();
     ++step_count_;
 }
@@ -38,13 +42,18 @@ World replay(const World& initial_world, std::span<const RecordedCommand> record
              std::uint64_t step_count) {
     Simulation simulation(initial_world);
     std::size_t next = 0;
-    while (simulation.step_count() < step_count) {
+    const auto apply_recorded = [&] {
         while (next < recording.size() && recording[next].step == simulation.step_count()) {
             simulation.queue(recording[next].command);
             ++next;
         }
+        simulation.apply_commands();
+    };
+    while (simulation.step_count() < step_count) {
+        apply_recorded();
         simulation.step();
     }
+    apply_recorded(); // the run may have ended while paused, with commands after the last step
     return simulation.world();
 }
 

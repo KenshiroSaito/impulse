@@ -103,6 +103,29 @@ TEST_CASE("A command takes effect at the start of the next step", "[simulation]"
     CHECK(simulation.recording()[0].step == 1);
 }
 
+TEST_CASE("Applying commands while paused does not change the run", "[determinism]") {
+    const World initial = sphere_pit(16, 5);
+    Simulation paused(initial);
+    Simulation unpaused(initial);
+    for (Simulation* simulation : {&paused, &unpaused}) {
+        for (int i = 0; i < 30; ++i) {
+            simulation->step();
+        }
+        simulation->queue(AddBody{sphere_above_pit(4.0F)});
+    }
+    paused.apply_commands();
+    CHECK(paused.step_count() == 30);
+    CHECK(paused.world().bodies().size() == 17);
+    CHECK(unpaused.world().bodies().size() == 16);
+
+    // A run that ends while paused can be replayed too.
+    CHECK(state_hash(replay(initial, paused.recording(), 30)) == state_hash(paused.world()));
+
+    paused.step();
+    unpaused.step();
+    CHECK(state_hash(paused.world()) == state_hash(unpaused.world()));
+}
+
 TEST_CASE("Reset restores the bodies and keeps the settings", "[simulation]") {
     Simulation simulation{sphere_pit(4, 4)};
     WorldSettings weightless;

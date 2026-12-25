@@ -28,7 +28,7 @@ Check these at the start of M0, and again whenever the toolchain changes:
 - **Native arm64 toolchain on macOS.**
   - Homebrew must be the Apple Silicon installation in `/opt/homebrew`. An Intel Homebrew in `/usr/local` runs under Rosetta, and the CMake it installs builds x86_64 binaries.
   - `file "$(which cmake)"` must report `arm64`.
-  - Packages: `cmake`, `ninja`, `llvm` (for clang-tidy and clang-format) and `ffmpeg` (for the README GIFs).
+  - CMake, Ninja, clang-format and clang-tidy come from `tools/requirements.txt`, not from Homebrew. For the README GIFs, the PyPI package `imageio-ffmpeg` contains a native `ffmpeg`.
   - Installing Homebrew asks for the owner's password, so the owner runs the installer in a separate terminal.
 - **Commit author address.** Commits use the owner's GitHub noreply address (GitHub Settings → Emails → "Keep my email addresses private"), so no personal address appears in the public history. Check `git config user.email` before the first commit.
 - **GitHub.** The repository is public on GitHub, where standard Actions runners are free and unlimited, and it is created with `gh repo create` during M0.

@@ -1,8 +1,10 @@
 #include "app/build_info.hpp"
 #include "app/camera_controls.hpp"
+#include "app/panel.hpp"
 #include "app/scene.hpp"
 #include "math/fly_camera.hpp"
 #include "physics/fixed_timestep.hpp"
+#include "physics/rolling_stats.hpp"
 #include "physics/simulation.hpp"
 #include "render/gl_check.hpp"
 #include "render/renderer.hpp"
@@ -14,6 +16,7 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -61,12 +64,6 @@ public:
     ImGuiSession& operator=(ImGuiSession&&) = delete;
 };
 
-struct GlInfo {
-    const char* version;
-    const char* renderer;
-    const char* glsl_version;
-};
-
 const char* gl_string(GLenum name) {
     const GLubyte* text = IMPULSE_GL_CHECK(glGetString(name));
     return text != nullptr ? reinterpret_cast<const char*>(text) : "unknown";
@@ -93,58 +90,30 @@ struct App {
     CameraControls controls;
     physics::FixedTimestep timestep;
     physics::Simulation simulation{make_scene()};
-    DebugView debug_view;
+    Panel panel;
+    physics::RollingStats step_milliseconds;
     double last_frame_time = 0.0;
     double slowed_until = 0.0;
 };
 
-void draw_panel(GLFWwindow* window, const GlInfo& gl, App& app) {
-    ImGui::SetNextWindowPos(ImVec2(16.0F, 16.0F), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSize(ImVec2(440.0F, 0.0F), ImGuiCond_FirstUseEver);
-    if (ImGui::Begin("Impulse")) {
-        ImGui::Text("%.1f FPS", static_cast<double>(ImGui::GetIO().Framerate));
-        if (app.last_frame_time < app.slowed_until) {
-            ImGui::SameLine();
-            ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.1F, 1.0F), "Slowed");
-        }
-        if (ImGui::CollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::TextUnformatted("Right mouse button: look around\n"
-                                   "W A S D: move\n"
-                                   "Space or E: up    Left Ctrl or Q: down\n"
-                                   "Shift: faster");
-        }
-        if (ImGui::CollapsingHeader("Debug drawing", ImGuiTreeNodeFlags_DefaultOpen)) {
-            ImGui::Checkbox("Contact points", &app.debug_view.contact_points);
-            ImGui::Checkbox("Contact normals", &app.debug_view.contact_normals);
-            ImGui::Checkbox("Velocities", &app.debug_view.velocities);
-        }
-        if (ImGui::CollapsingHeader("Build")) {
-            int window_width = 0;
-            int window_height = 0;
-            int framebuffer_width = 0;
-            int framebuffer_height = 0;
-            glfwGetWindowSize(window, &window_width, &window_height);
-            glfwGetFramebufferSize(window, &framebuffer_width, &framebuffer_height);
-
-            ImGui::Text("Architecture: %s", build_architecture);
-            ImGui::Text("Compiler:     %s", build_compiler);
-            ImGui::Text("Build type:   %s", build_type);
-            ImGui::Text("Sanitizers:   %s", build_sanitizers);
-            ImGui::Text("OpenGL:       %s", gl.version);
-            ImGui::Text("GLSL:         %s", gl.glsl_version);
-            ImGui::Text("Renderer:     %s", gl.renderer);
-            ImGui::Text("Window:       %d x %d", window_width, window_height);
-            ImGui::Text("Framebuffer:  %d x %d", framebuffer_width, framebuffer_height);
-        }
+void run_steps(App& app, int count) {
+    using Clock = std::chrono::steady_clock;
+    for (int i = 0; i < count; ++i) {
+        const Clock::time_point start = Clock::now();
+        app.simulation.step();
+        app.step_milliseconds.add(
+            std::chrono::duration<float, std::milli>(Clock::now() - start).count());
     }
-    ImGui::End();
 }
 
 void simulate(App& app, double frame_seconds) {
-    const int steps = app.timestep.advance(frame_seconds);
-    for (int i = 0; i < steps; ++i) {
-        app.simulation.step();
+    app.simulation.apply_commands();
+    app.timestep.set_step(app.simulation.world().settings().time_step);
+    if (app.panel.paused()) {
+        run_steps(app, app.panel.take_step_request() ? 1 : 0);
+        return;
     }
+    run_steps(app, app.timestep.advance(frame_seconds));
     if (app.timestep.slowed()) {
         constexpr double badge_seconds = 1.0; // long enough to notice
         app.slowed_until = app.last_frame_time + badge_seconds;
@@ -161,7 +130,9 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     ImGui::NewFrame();
     app.controls.update(window, app.camera, static_cast<float>(frame_seconds));
     simulate(app, frame_seconds);
-    draw_panel(window, gl, app);
+    app.panel.draw(window, gl,
+                   {.step_milliseconds = app.step_milliseconds, .slowed = now < app.slowed_until},
+                   app.simulation);
     ImGui::Render();
 
     // In pixels: larger than the window on Retina displays, and zero while it is minimised.
@@ -169,10 +140,10 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     int height = 0;
     glfwGetFramebufferSize(window, &width, &height);
     if (width > 0 && height > 0) {
+        const physics::World& world = app.simulation.world();
         app.renderer.begin_frame(width, height, app.camera);
-        app.renderer.draw_ground();
-        draw_world(app.renderer, app.simulation.world(), app.timestep.alpha());
-        draw_debug(app.renderer, app.simulation.world(), app.timestep.alpha(), app.debug_view);
+        draw_world(app.renderer, world, app.timestep.alpha());
+        draw_debug(app.renderer, world, app.timestep.alpha(), app.panel.debug_view());
         app.renderer.end_frame();
         IMPULSE_GL_CHECK(ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()));
     }

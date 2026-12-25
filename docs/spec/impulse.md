@@ -73,7 +73,7 @@ impulse/
 - Fixed timestep Δt = 1/60 s by default, adjustable from 1/30 s to 1/240 s.
 - An accumulator runs at most 8 steps per rendered frame. Time beyond that is dropped and the UI shows a "Slowed" badge, so a slow frame cannot snowball.
 - Rendering interpolates between the previous and current state with α = accumulator / Δt (lerp for position, slerp for orientation).
-- UI actions (spawn, reset, parameter changes) are queued and applied at the start of the next step. The queue is recorded so a run can be replayed.
+- UI actions (spawn, reset, parameter changes) are queued and applied at the start of the next step, or at once while the simulation is paused. The queue is recorded so a run can be replayed.
 - Integration is semi-implicit Euler:
   - v ← v + Δt · F / m
   - ω ← ω + Δt · I_w⁻¹ · τ
@@ -145,7 +145,7 @@ Scope:
 - **README**:
   - A GIF.
   - Build instructions for macOS and Linux.
-  - A design overview, including the derivation of the collision impulse written by the author.
+  - A design overview, including the derivation of the collision impulse.
   - Known limitations.
 
 Done when (*initial* values):

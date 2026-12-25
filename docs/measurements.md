@@ -66,3 +66,14 @@ A pile with the same number and range of sizes but other random values, with dif
 | 1 | 0.57 m/s | 0.506 m |
 | 10 | 0.11 m/s | 0.031 m |
 | 40 | 0.02 m/s | 0.007 m |
+
+## 2026-12-25: M1d user interface
+
+Machine and tools: as for M0. Spheres from a shower (radius 0.2 m to 0.45 m) in the pit of the app, 6 m wide. Mean of each run and maximum of both, over the last 5 s of 10 s of simulation (of 20 s for 80 and 500 spheres).
+
+| Spheres | Contacts | Mean step time | Maximum | Build |
+|---|---|---|---|---|
+| 80 | 142 | 0.08 ms, 0.08 ms | 0.10 ms | release |
+| 500 | 1,649 | 1.18 ms, 1.17 ms | 1.27 ms | release |
+| 1,000 | 3,885 | 3.12 ms, 3.12 ms | 3.48 ms | release |
+| 2,000 (the limit in the app) | 9,073 | 8.77 ms, 8.74 ms | 9.24 ms | release |

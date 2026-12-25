@@ -1,0 +1,177 @@
+#include "app/panel.hpp"
+
+#include "app/build_info.hpp"
+#include "physics/fixed_timestep.hpp"
+#include "physics/spawn.hpp"
+
+#include <GLFW/glfw3.h>
+#include <imgui.h>
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace impulse::app {
+
+using math::Vec3;
+
+namespace {
+
+/// Every pair of bodies is compared until M3, so the time per step grows with the square of this.
+constexpr int max_bodies = 2000;
+
+constexpr ImGuiSliderFlags clamped = ImGuiSliderFlags_AlwaysClamp; // also for typed values
+// NOLINTNEXTLINE(bugprone-signed-bitwise): ImGui declares its flags as int
+constexpr ImGuiSliderFlags clamped_logarithmic = clamped | ImGuiSliderFlags_Logarithmic;
+
+void draw_parameters(physics::Simulation& simulation) {
+    if (!ImGui::CollapsingHeader("Parameters", ImGuiTreeNodeFlags_DefaultOpen)) {
+        return;
+    }
+    physics::WorldSettings settings = simulation.world().settings();
+    bool changed =
+        ImGui::SliderFloat("Gravity", &settings.gravity.y, -20.0F, 5.0F, "%.2f m/s2", clamped);
+    changed |=
+        ImGui::SliderFloat("Restitution", &settings.restitution, 0.0F, 1.0F, "%.2f", clamped);
+    changed |= ImGui::SliderFloat("Friction", &settings.friction, 0.0F, 1.5F, "%.2f", clamped);
+
+    constexpr int min_rate = 30; // the range of FixedTimestep
+    constexpr int max_rate = 240;
+    int rate = static_cast<int>(std::lround(1.0F / settings.time_step));
+    if (ImGui::SliderInt("Time step", &rate, min_rate, max_rate, "1/%d s", clamped)) {
+        settings.time_step = 1.0F / static_cast<float>(rate);
+        changed = true;
+    }
+    if (ImGui::Button("Defaults")) {
+        settings = {};
+        changed = true;
+    }
+    if (changed) {
+        simulation.queue(physics::ChangeSettings{settings});
+    }
+}
+
+void draw_controls() {
+    if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+        ImGui::TextUnformatted("Right mouse button: look around\n"
+                               "W A S D: move\n"
+                               "Space or E: up    Left Ctrl or Q: down\n"
+                               "Shift: faster");
+    }
+}
+
+void draw_build(GLFWwindow* window, const GlInfo& gl) {
+    if (!ImGui::CollapsingHeader("Build")) {
+        return;
+    }
+    int window_width = 0;
+    int window_height = 0;
+    int framebuffer_width = 0;
+    int framebuffer_height = 0;
+    glfwGetWindowSize(window, &window_width, &window_height);
+    glfwGetFramebufferSize(window, &framebuffer_width, &framebuffer_height);
+
+    ImGui::Text("Architecture: %s", build_architecture);
+    ImGui::Text("Compiler:     %s", build_compiler);
+    ImGui::Text("Build type:   %s", build_type);
+    ImGui::Text("Sanitizers:   %s", build_sanitizers);
+    ImGui::Text("OpenGL:       %s", gl.version);
+    ImGui::Text("GLSL:         %s", gl.glsl_version);
+    ImGui::Text("Renderer:     %s", gl.renderer);
+    ImGui::Text("Window:       %d x %d", window_width, window_height);
+    ImGui::Text("Framebuffer:  %d x %d", framebuffer_width, framebuffer_height);
+}
+
+} // namespace
+
+bool Panel::take_step_request() {
+    return std::exchange(step_requested_, false);
+}
+
+void Panel::draw(GLFWwindow* window, const GlInfo& gl, const Timings& timings,
+                 physics::Simulation& simulation) {
+    ImGui::SetNextWindowPos(ImVec2(16.0F, 16.0F), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(360.0F, 0.0F), ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Impulse")) {
+        draw_simulation(timings, simulation);
+        draw_spawn(simulation);
+        draw_parameters(simulation);
+        if (ImGui::CollapsingHeader("Debug drawing", ImGuiTreeNodeFlags_DefaultOpen)) {
+            ImGui::Checkbox("Contact points", &debug_view_.contact_points);
+            ImGui::Checkbox("Contact normals", &debug_view_.contact_normals);
+            ImGui::Checkbox("Velocities", &debug_view_.velocities);
+        }
+        draw_controls();
+        draw_build(window, gl);
+    }
+    ImGui::End();
+}
+
+void Panel::draw_simulation(const Timings& timings, physics::Simulation& simulation) {
+    ImGui::Text("%.1f FPS", static_cast<double>(ImGui::GetIO().Framerate));
+    if (timings.slowed) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.1F, 1.0F), "Slowed");
+    }
+    ImGui::Text("Step: mean %.3f ms, max %.3f ms",
+                static_cast<double>(timings.step_milliseconds.mean()),
+                static_cast<double>(timings.step_milliseconds.max()));
+    ImGui::Text("Bodies: %zu   Contacts: %zu", simulation.world().bodies().size(),
+                simulation.world().contacts().size());
+
+    if (ImGui::Button(paused_ ? "Resume" : "Pause")) {
+        paused_ = !paused_;
+        step_requested_ = false;
+    }
+    ImGui::SameLine();
+    ImGui::BeginDisabled(!paused_);
+    if (ImGui::Button("Step")) {
+        step_requested_ = true;
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Reset")) {
+        simulation.queue(physics::Reset{});
+    }
+}
+
+void Panel::draw_spawn(physics::Simulation& simulation) {
+    if (!ImGui::CollapsingHeader("Spawn", ImGuiTreeNodeFlags_DefaultOpen)) {
+        return;
+    }
+    const physics::World& world = simulation.world();
+    ImGui::SliderFloat("Radius", &radius_, 0.1F, 1.0F, "%.2f m", clamped);
+    ImGui::SliderFloat("Mass", &mass_, 1.0F, 5000.0F, "%.1f kg", clamped_logarithmic);
+    ImGui::DragFloat3("Position", &position_.x, 0.05F, -10.0F, 10.0F, "%.2f", clamped);
+    ImGui::DragFloat3("Velocity", &velocity_.x, 0.1F, -100.0F, 100.0F, "%.1f", clamped);
+
+    // A faster sphere could pass through another one between two steps.
+    const float limit = physics::safe_speed(world, radius_);
+    const float speed = math::length(velocity_);
+    const Vec3 velocity = speed > limit ? velocity_ * (limit / speed) : velocity_;
+    ImGui::TextDisabled("Speed %.1f m/s, limit %.1f m/s",
+                        static_cast<double>(std::min(speed, limit)), static_cast<double>(limit));
+
+    const int room = max_bodies - static_cast<int>(world.bodies().size());
+    ImGui::BeginDisabled(room <= 0);
+    if (ImGui::Button("Spawn sphere")) {
+        simulation.queue(physics::AddBody{
+            {.shape = physics::Sphere{.radius = radius_},
+             .mass = mass_,
+             .pose = {.position = physics::free_position(world, position_, radius_),
+                      .orientation = {}},
+             .linear_velocity = velocity}});
+    }
+    ImGui::SliderInt("Spheres", &shower_count_, 1, 500, "%d", clamped);
+    if (ImGui::Button("Shower")) {
+        constexpr float lowest = 4.0F;
+        const float bottom = std::max(physics::highest_point(world) + 0.1F, lowest);
+        for (const physics::BodyDef& sphere : physics::sphere_shower(
+                 std::min(shower_count_, room), pit_half_width, bottom, engine_)) {
+            simulation.queue(physics::AddBody{sphere});
+        }
+    }
+    ImGui::EndDisabled();
+}
+
+} // namespace impulse::app
