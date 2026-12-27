@@ -12,9 +12,8 @@ struct Sphere {
     float radius = 0.5F;
 };
 
-/// Does not collide until M2.
 struct Box {
-    math::Vec3 size{1.0F, 1.0F, 1.0F};
+    math::Vec3 size{1.0F, 1.0F, 1.0F}; // the lengths of the edges
 };
 
 using Shape = std::variant<Sphere, Box>;
@@ -41,6 +40,12 @@ struct RigidBody {
 };
 
 RigidBody make_body(const BodyDef& def);
+
+/// The radius of the smallest sphere around the centre that contains the shape.
+float bounding_radius(const Shape& shape);
+
+/// The radius of the largest sphere around the centre that fits into the shape.
+float inner_radius(const Shape& shape);
 
 /// The diagonal of the inertia tensor of a solid body about its centre.
 math::Vec3 inertia(const Shape& shape, float mass);

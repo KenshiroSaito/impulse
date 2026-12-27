@@ -1,4 +1,5 @@
 add_library(impulse_physics STATIC
+  box_collision.cpp
   collision.cpp collision.hpp
   contact_solver.cpp contact_solver.hpp
   fixed_timestep.cpp fixed_timestep.hpp

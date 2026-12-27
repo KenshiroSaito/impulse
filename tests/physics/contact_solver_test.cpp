@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cmath>
+#include <vector>
 
 using namespace impulse::physics;
 using impulse::math::Vec3;
@@ -120,6 +121,49 @@ TEST_CASE("Friction stops sliding, or reaches its limit against the motion", "[c
     }
     CHECK(sliding > 100);
     CHECK(sliding < impulse::test::random_cases - 100);
+}
+
+TEST_CASE("Impulses between boxes conserve both momenta", "[contact_solver]") {
+    Random random(5);
+    int impacts = 0;
+    for (int i = 0; i < 2'000; ++i) {
+        std::array<RigidBody, 2> bodies;
+        for (RigidBody& body : bodies) {
+            const float x = random.number(0.4F, 1.0F);
+            const float y = random.number(0.4F, 1.0F);
+            const float z = random.number(0.4F, 1.0F);
+            const Vec3 position = random.vector(0.6F);
+            const Vec3 velocity = random.vector(3.0F);
+            const Vec3 spin = random.vector(5.0F);
+            body = make_body({.shape = Box{.size = {x, y, z}},
+                              .mass = random.number(0.5F, 5.0F),
+                              .pose = {.position = position, .orientation = random.rotation()},
+                              .linear_velocity = velocity,
+                              .angular_velocity = spin});
+        }
+        const Manifold manifold =
+            collide(bodies[0].shape, bodies[0].pose, bodies[1].shape, bodies[1].pose);
+        std::vector<Contact> contacts;
+        for (const ContactPoint& point : manifold.points()) {
+            contacts.push_back({.body_a = 0, .body_b = 1, .plane = 0, .point = point});
+        }
+        impacts += contacts.empty() ? 0 : 1;
+        const bool plain = i % 2 == 0; // without restitution and friction
+        const auto before = totals(bodies);
+        ContactSolver solver;
+        solver.prepare(bodies, contacts,
+                       {.restitution = plain ? 0.0F : 0.5F,
+                        .friction = plain ? 0.0F : 0.5F,
+                        .time_step = 1.0F / 60.0F});
+        solver.solve(bodies);
+        const auto after = totals(bodies);
+        REQUIRE(distance(before.momentum, after.momentum) <= 5e-5);
+        REQUIRE(distance(before.angular_momentum, after.angular_momentum) <= 5e-5);
+        if (plain) {
+            REQUIRE(after.kinetic_energy <= before.kinetic_energy * (1.0 + 1e-5));
+        }
+    }
+    CHECK(impacts > 500);
 }
 
 TEST_CASE("Separating bodies are left alone", "[contact_solver]") {
