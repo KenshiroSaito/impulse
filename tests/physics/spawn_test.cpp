@@ -6,6 +6,8 @@
 
 #include <cmath>
 #include <random>
+#include <variant>
+#include <vector>
 
 using namespace impulse::physics;
 using Catch::Matchers::WithinAbs;
@@ -20,35 +22,60 @@ BodyDef sphere_at(const Vec3& position, float radius) {
             .pose = {.position = position, .orientation = {}}};
 }
 
-std::vector<BodyDef> shower(int count, std::uint32_t seed) {
+std::vector<BodyDef> seeded_shower(ShowerKind kind, int count, std::uint32_t seed) {
     std::mt19937 engine(seed);
-    return sphere_shower(count, 3.0F, 4.0F, engine);
+    return shower(kind, count, 3.0F, 4.0F, engine);
 }
 
 } // namespace
 
-TEST_CASE("A shower has separate spheres above its bottom and inside the pit", "[spawn]") {
-    const auto spheres = shower(100, 1);
-    REQUIRE(spheres.size() == 100);
-    for (std::size_t i = 0; i < spheres.size(); ++i) {
-        const Vec3 position = spheres[i].pose.position;
-        const float radius = std::get<Sphere>(spheres[i].shape).radius;
-        REQUIRE(position.y - radius >= 4.0F);
-        REQUIRE(std::abs(position.x) + radius <= 3.0F);
-        REQUIRE(std::abs(position.z) + radius <= 3.0F);
-        REQUIRE_THAT(spheres[i].mass / (radius * radius * radius), WithinRel(4188.79F, 1e-4F));
-        for (std::size_t j = 0; j < i; ++j) {
-            const float other = std::get<Sphere>(spheres[j].shape).radius;
-            REQUIRE(length(position - spheres[j].pose.position) > radius + other);
+TEST_CASE("A shower has separate bodies above its bottom and inside the pit", "[spawn]") {
+    for (const ShowerKind kind : {ShowerKind::spheres, ShowerKind::boxes, ShowerKind::mixed}) {
+        const auto bodies = seeded_shower(kind, 100, 1);
+        REQUIRE(bodies.size() == 100);
+        std::size_t boxes = 0;
+        for (std::size_t i = 0; i < bodies.size(); ++i) {
+            const Vec3 position = bodies[i].pose.position;
+            const float radius = bounding_radius(bodies[i].shape);
+            boxes += std::holds_alternative<Box>(bodies[i].shape) ? 1U : 0U;
+            REQUIRE(position.y - radius >= 4.0F);
+            REQUIRE(std::abs(position.x) + radius <= 3.0F);
+            REQUIRE(std::abs(position.z) + radius <= 3.0F);
+            REQUIRE_THAT(length(bodies[i].pose.orientation), WithinAbs(1.0, 1e-6));
+            for (std::size_t j = 0; j < i; ++j) {
+                REQUIRE(length(position - bodies[j].pose.position) >
+                        radius + bounding_radius(bodies[j].shape));
+            }
+        }
+        if (kind == ShowerKind::mixed) {
+            CHECK(boxes > 30);
+            CHECK(boxes < 70);
+        } else {
+            CHECK(boxes == (kind == ShowerKind::boxes ? 100U : 0U));
         }
     }
 }
 
+TEST_CASE("The bodies of a shower have the density of water", "[spawn]") {
+    for (const BodyDef& body : seeded_shower(ShowerKind::mixed, 100, 1)) {
+        float volume = 0.0F;
+        if (const auto* box = std::get_if<Box>(&body.shape)) {
+            volume = box->size.x * box->size.y * box->size.z;
+        } else {
+            volume = 4.18879F * std::pow(std::get<Sphere>(body.shape).radius, 3.0F);
+        }
+        REQUIRE_THAT(body.mass / volume, WithinRel(1000.0F, 1e-4F));
+    }
+}
+
 TEST_CASE("A shower depends only on the state of the engine", "[spawn]") {
-    CHECK(shower(1, 1)[0].pose == shower(50, 1)[0].pose);
-    CHECK(shower(50, 1)[49].pose == shower(50, 1)[49].pose);
-    CHECK(shower(1, 1)[0].pose != shower(1, 2)[0].pose);
-    CHECK(shower(0, 1).empty());
+    const auto pose = [](int count, std::uint32_t seed, std::size_t index) {
+        return seeded_shower(ShowerKind::mixed, count, seed)[index].pose;
+    };
+    CHECK(pose(1, 1, 0) == pose(50, 1, 0));
+    CHECK(pose(50, 1, 49) == pose(50, 1, 49));
+    CHECK(pose(1, 1, 0) != pose(1, 2, 0));
+    CHECK(seeded_shower(ShowerKind::mixed, 0, 1).empty());
 }
 
 TEST_CASE("highest_point is the top of the highest sphere", "[spawn]") {
@@ -96,13 +123,18 @@ TEST_CASE("Spheres spawned at the same place never overlap", "[spawn]") {
     CHECK(world.contacts().empty());
 }
 
-TEST_CASE("safe_speed covers less than the smallest radius per step", "[spawn]") {
+TEST_CASE("safe_speed covers less than the smallest inner radius per step", "[spawn]") {
     World world;
     WorldSettings settings;
     settings.time_step = 1.0F / 100.0F;
     world.set_settings(settings);
-    CHECK_THAT(safe_speed(world, 0.5F), WithinRel(49.5F, 1e-5F));
+    const Shape large = Sphere{.radius = 0.5F};
+    CHECK_THAT(safe_speed(world, large), WithinRel(49.5F, 1e-5F));
     world.add_body(sphere_at({}, 0.2F));
-    CHECK_THAT(safe_speed(world, 0.5F), WithinRel(19.8F, 1e-5F));
-    CHECK_THAT(safe_speed(world, 0.1F), WithinRel(9.9F, 1e-5F));
+    CHECK_THAT(safe_speed(world, large), WithinRel(19.8F, 1e-5F));
+    CHECK_THAT(safe_speed(world, Sphere{.radius = 0.1F}), WithinRel(9.9F, 1e-5F));
+    // A thin box can be passed most easily through its narrow side.
+    CHECK_THAT(safe_speed(world, Box{.size = {2.0F, 0.1F, 1.0F}}), WithinRel(4.95F, 1e-5F));
+    world.add_body({.shape = Box{.size = {2.0F, 0.1F, 1.0F}}, .mass = 1.0F});
+    CHECK_THAT(safe_speed(world, large), WithinRel(4.95F, 1e-5F));
 }

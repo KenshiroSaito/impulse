@@ -18,7 +18,7 @@ using math::Vec3;
 namespace {
 
 /// Every pair of bodies is compared until M3, so the time per step grows with the square of this.
-constexpr int max_bodies = 2000;
+constexpr int max_bodies = 1500;
 
 constexpr ImGuiSliderFlags clamped = ImGuiSliderFlags_AlwaysClamp; // also for typed values
 // NOLINTNEXTLINE(bugprone-signed-bitwise): ImGui declares its flags as int
@@ -140,13 +140,26 @@ void Panel::draw_spawn(physics::Simulation& simulation) {
         return;
     }
     const physics::World& world = simulation.world();
-    ImGui::SliderFloat("Radius", &radius_, 0.1F, 1.0F, "%.2f m", clamped);
+    if (ImGui::RadioButton("Sphere", !spawn_box_)) {
+        spawn_box_ = false;
+    }
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Box", spawn_box_)) {
+        spawn_box_ = true;
+    }
+    if (spawn_box_) {
+        ImGui::SliderFloat3("Size", &size_.x, 0.1F, 2.0F, "%.2f m", clamped);
+    } else {
+        ImGui::SliderFloat("Radius", &radius_, 0.1F, 1.0F, "%.2f m", clamped);
+    }
+    const physics::Shape shape = spawn_box_ ? physics::Shape{physics::Box{.size = size_}}
+                                            : physics::Shape{physics::Sphere{.radius = radius_}};
     ImGui::SliderFloat("Mass", &mass_, 1.0F, 5000.0F, "%.1f kg", clamped_logarithmic);
     ImGui::DragFloat3("Position", &position_.x, 0.05F, -10.0F, 10.0F, "%.2f", clamped);
     ImGui::DragFloat3("Velocity", &velocity_.x, 0.1F, -100.0F, 100.0F, "%.1f", clamped);
 
-    // A faster sphere could pass through another one between two steps.
-    const float limit = physics::safe_speed(world, radius_);
+    // A faster body could pass through another one between two steps.
+    const float limit = physics::safe_speed(world, shape);
     const float speed = math::length(velocity_);
     const Vec3 velocity = speed > limit ? velocity_ * (limit / speed) : velocity_;
     ImGui::TextDisabled("Speed %.1f m/s, limit %.1f m/s",
@@ -154,21 +167,25 @@ void Panel::draw_spawn(physics::Simulation& simulation) {
 
     const int room = max_bodies - static_cast<int>(world.bodies().size());
     ImGui::BeginDisabled(room <= 0);
-    if (ImGui::Button("Spawn sphere")) {
-        simulation.queue(physics::AddBody{
-            {.shape = physics::Sphere{.radius = radius_},
-             .mass = mass_,
-             .pose = {.position = physics::free_position(world, position_, radius_),
-                      .orientation = {}},
-             .linear_velocity = velocity}});
+    if (ImGui::Button("Spawn body")) {
+        const float radius = physics::bounding_radius(shape);
+        simulation.queue(
+            physics::AddBody{{.shape = shape,
+                              .mass = mass_,
+                              .pose = {.position = physics::free_position(world, position_, radius),
+                                       .orientation = {}},
+                              .linear_velocity = velocity}});
     }
-    ImGui::SliderInt("Spheres", &shower_count_, 1, 500, "%d", clamped);
+    ImGui::Separator();
+    ImGui::Combo("Kind", &shower_kind_, "Spheres\0Boxes\0Mixed\0"); // the order of ShowerKind
+    ImGui::SliderInt("Count", &shower_count_, 1, 500, "%d", clamped);
     if (ImGui::Button("Shower")) {
         constexpr float lowest = 4.0F;
         const float bottom = std::max(physics::highest_point(world) + 0.1F, lowest);
-        for (const physics::BodyDef& sphere : physics::sphere_shower(
-                 std::min(shower_count_, room), pit_half_width, bottom, engine_)) {
-            simulation.queue(physics::AddBody{sphere});
+        for (const physics::BodyDef& body :
+             physics::shower(static_cast<physics::ShowerKind>(shower_kind_),
+                             std::min(shower_count_, room), pit_half_width, bottom, engine_)) {
+            simulation.queue(physics::AddBody{body});
         }
     }
     ImGui::EndDisabled();

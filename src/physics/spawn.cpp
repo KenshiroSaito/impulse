@@ -5,7 +5,6 @@
 #include <cmath>
 #include <cstddef>
 #include <utility>
-#include <variant>
 
 namespace impulse::physics {
 
@@ -19,16 +18,47 @@ float random_number(std::mt19937& engine, float low, float high) {
     return low + (high - low) * unit;
 }
 
+math::Quaternion random_rotation(std::mt19937& engine) {
+    // A random point in the unit ball of four dimensions points in every direction equally often.
+    while (true) {
+        const float x = random_number(engine, -1.0F, 1.0F);
+        const float y = random_number(engine, -1.0F, 1.0F);
+        const float z = random_number(engine, -1.0F, 1.0F);
+        const float w = random_number(engine, -1.0F, 1.0F);
+        const math::Quaternion q{x, y, z, w};
+        const float size = math::length(q);
+        if (size > 0.1F && size <= 1.0F) {
+            return math::normalize(q);
+        }
+    }
+}
+
+constexpr float max_radius = 0.45F; // of the spheres around the bodies of a shower
+constexpr float max_shift = 0.04F;  // bodies in cells of 1 m stay apart
+
+BodyDef random_body(ShowerKind kind, std::mt19937& engine) {
+    constexpr float density = 1000.0F; // kg/m^3, like water
+    const bool box = kind == ShowerKind::boxes || (kind == ShowerKind::mixed && engine() % 2 == 0);
+    if (box) {
+        constexpr float min_edge = 0.25F;
+        constexpr float max_edge = 0.51F; // the diagonal is at most 2 max_radius
+        const float x = random_number(engine, min_edge, max_edge);
+        const float y = random_number(engine, min_edge, max_edge);
+        const float z = random_number(engine, min_edge, max_edge);
+        return {.shape = Box{.size = {x, y, z}},
+                .mass = density * x * y * z,
+                .pose = {.position = {}, .orientation = random_rotation(engine)}};
+    }
+    const float radius = random_number(engine, 0.2F, max_radius);
+    const float volume = 4.18879F * radius * radius * radius; // 4/3 pi r^3
+    return {.shape = Sphere{.radius = radius}, .mass = density * volume};
+}
+
 } // namespace
 
-std::vector<BodyDef> sphere_shower(int count, float half_width, float bottom,
-                                   std::mt19937& engine) {
+std::vector<BodyDef> shower(ShowerKind kind, int count, float half_width, float bottom,
+                            std::mt19937& engine) {
     assert(half_width >= 1.0F);
-    constexpr float density = 1000.0F; // kg/m^3, like water
-    constexpr float min_radius = 0.2F;
-    constexpr float max_radius = 0.45F;
-    constexpr float max_shift = 0.04F; // spheres in cells of 1 m stay apart
-
     const int per_row = static_cast<int>(2.0F * half_width);
     const float first = 0.5F - 0.5F * static_cast<float>(per_row);
     std::vector<Vec3> cells;
@@ -39,36 +69,31 @@ std::vector<BodyDef> sphere_shower(int count, float half_width, float bottom,
         }
     }
 
-    std::vector<BodyDef> spheres;
+    std::vector<BodyDef> bodies;
     std::size_t next = 0;
     float height = bottom + max_radius;
     for (int i = 0; i < count; ++i) {
-        // Takes the cells of each layer in a random order, so that a few spheres are spread out.
+        // Takes the cells of each layer in a random order, so that a few bodies are spread out.
         const std::size_t other = next + engine() % (cells.size() - next);
         std::swap(cells[next], cells[other]);
-        const float radius = random_number(engine, min_radius, max_radius);
         const float shift_x = random_number(engine, -max_shift, max_shift);
         const float shift_z = random_number(engine, -max_shift, max_shift);
-        const float volume = 4.18879F * radius * radius * radius; // 4/3 pi r^3
-        spheres.push_back({.shape = Sphere{.radius = radius},
-                           .mass = density * volume,
-                           .pose = {.position = cells[next] + Vec3{shift_x, height, shift_z},
-                                    .orientation = {}}});
+        BodyDef body = random_body(kind, engine);
+        body.pose.position = cells[next] + Vec3{shift_x, height, shift_z};
+        bodies.push_back(body);
         ++next;
         if (next == cells.size()) {
             next = 0;
             height += 1.0F;
         }
     }
-    return spheres;
+    return bodies;
 }
 
 float highest_point(const World& world) {
     float highest = 0.0F;
     for (const RigidBody& body : world.bodies()) {
-        if (const auto* sphere = std::get_if<Sphere>(&body.shape)) {
-            highest = std::max(highest, body.pose.position.y + sphere->radius);
-        }
+        highest = std::max(highest, body.pose.position.y + bounding_radius(body.shape));
     }
     return highest;
 }
@@ -80,17 +105,13 @@ Vec3 free_position(const World& world, const Vec3& wanted, float radius) {
         const float distance = signed_distance(plane, position);
         position += plane.normal * std::max(radius + gap - distance, 0.0F);
     }
-    // Rising above one sphere can lead into another, but never back into an earlier one.
+    // Rising above one body can lead into another, but never back into an earlier one.
     bool moved = true;
     while (moved) {
         moved = false;
         for (const RigidBody& body : world.bodies()) {
-            const auto* sphere = std::get_if<Sphere>(&body.shape);
-            if (sphere == nullptr) {
-                continue;
-            }
             const Vec3 offset = position - body.pose.position;
-            const float reach = radius + sphere->radius;
+            const float reach = radius + bounding_radius(body.shape);
             const float sideways = offset.x * offset.x + offset.z * offset.z;
             if (sideways < reach * reach &&
                 std::abs(offset.y) < std::sqrt(reach * reach - sideways)) {
@@ -102,13 +123,11 @@ Vec3 free_position(const World& world, const Vec3& wanted, float radius) {
     return position;
 }
 
-float safe_speed(const World& world, float radius) {
+float safe_speed(const World& world, const Shape& shape) {
     constexpr float margin = 0.99F;
-    float smallest = radius;
+    float smallest = inner_radius(shape);
     for (const RigidBody& body : world.bodies()) {
-        if (const auto* sphere = std::get_if<Sphere>(&body.shape)) {
-            smallest = std::min(smallest, sphere->radius);
-        }
+        smallest = std::min(smallest, inner_radius(body.shape));
     }
     return margin * smallest / world.settings().time_step;
 }
