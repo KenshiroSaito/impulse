@@ -31,7 +31,7 @@ inline double squared(const math::Vec3& v) {
     return s.x * s.x + s.y * s.y + s.z * s.z;
 }
 
-/// Of the bodies that are not static. Every body must be a sphere.
+/// Of the bodies that are not static.
 struct Totals {
     Sum momentum;
     Sum angular_momentum; // about the origin
@@ -45,12 +45,16 @@ inline Totals totals(std::span<const physics::RigidBody> bodies) {
             continue;
         }
         const double mass = 1.0 / static_cast<double>(body.inverse_mass);
-        const double moment = 1.0 / static_cast<double>(body.inverse_inertia.x);
+        // In body space, where the inertia is diagonal.
+        const math::Vec3 spin =
+            math::rotate(math::conjugate(body.pose.orientation), body.angular_velocity);
+        const math::Vec3 local{spin.x / body.inverse_inertia.x, spin.y / body.inverse_inertia.y,
+                               spin.z / body.inverse_inertia.z};
         result.momentum.add(body.linear_velocity, mass);
         result.angular_momentum.add(math::cross(body.pose.position, body.linear_velocity), mass);
-        result.angular_momentum.add(body.angular_velocity, moment);
-        result.kinetic_energy +=
-            0.5 * (mass * squared(body.linear_velocity) + moment * squared(body.angular_velocity));
+        result.angular_momentum.add(math::rotate(body.pose.orientation, local), 1.0);
+        result.kinetic_energy += 0.5 * (mass * squared(body.linear_velocity) +
+                                        static_cast<double>(math::dot(spin, local)));
     }
     return result;
 }

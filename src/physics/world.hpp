@@ -1,6 +1,7 @@
 #pragma once
 
 #include "math/vec3.hpp"
+#include "physics/collision.hpp"
 #include "physics/contact_solver.hpp"
 #include "physics/fixed_timestep.hpp"
 #include "physics/plane.hpp"
@@ -39,6 +40,7 @@ public:
 
 private:
     void find_contacts();
+    void add_contacts(Contact contact, const Manifold& manifold);
 
     std::vector<RigidBody> bodies_;
     std::vector<Plane> planes_;

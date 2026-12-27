@@ -77,3 +77,39 @@ Machine and tools: as for M0. Spheres from a shower (radius 0.2 m to 0.45 m) in 
 | 500 | 1,649 | 1.18 ms, 1.17 ms | 1.27 ms | release |
 | 1,000 | 3,885 | 3.12 ms, 3.12 ms | 3.48 ms | release |
 | 2,000 (the limit in the app) | 9,073 | 8.77 ms, 8.74 ms | 9.24 ms | release |
+
+## 2026-12-26: M2a box contacts
+
+Machine and tools: as for M0. The time step is 1/60 s; all values are from a release build.
+
+Boxes from a shower (edges 0.25 m to 0.51 m) in the pit of the app, 6 m wide. Mean over the last 5 s of 10 s of simulation (of 20 s for 80 and 500 boxes):
+
+| Boxes | Contacts | Mean step time |
+|---|---|---|
+| 80 | 336 | 0.19 ms |
+| 500 | 3,366 | 2.50 ms |
+| 1,000 | 8,462 | 6.60 ms |
+| 1,500 (the new limit in the app) | 14,944 | 12.35 ms, 12.29 ms |
+| 2,000 | 22,597 | 18.56 ms, 18.42 ms |
+
+2,000 boxes take longer than the 16.7 ms that one step lasts, so the limit went down from 2,000 to 1,500 bodies.
+
+Stacks of 1 m cubes with restitution 0, placed exactly on top of each other: horizontal drift of the top box after 10 s. This is the starting point for M2b.
+
+| Boxes | 10 iterations | 100 iterations | 1,000 iterations |
+|---|---|---|---|
+| 2 | 0.031 m | 0.000 m | 0.002 m |
+| 3 | 0.993 m | 0.006 m | 0.003 m |
+| 5 | fell over | 0.015 m | 0.009 m |
+| 10 | fell over | fell over | 0.019 m |
+
+The contacts themselves are therefore good enough for a stack; the solver does not converge in ten iterations.
+
+Energy in 20,000 random collisions of two boxes without gravity, with random restitution. A step counts as a gain when the kinetic energy grows by more than 0.1 %:
+
+| Friction | Position correction | Steps with contact | Gains | Largest gain |
+|---|---|---|---|---|
+| 0.5 | on | 97,997 | 81 | 9.5 % |
+| 0.5 | off | 103,047 | 64 | 9.5 % |
+| 0 | on | 143,661 | 65 (15 with one contact point) | 3.2 % |
+| 0 | off | 147,777 | 43 (0 with one contact point) | 3.2 % |

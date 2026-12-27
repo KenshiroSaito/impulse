@@ -4,25 +4,29 @@
 #include "physics/rigid_body.hpp"
 #include "physics/world.hpp"
 
+#include <cstdint>
 #include <random>
 #include <vector>
 
 namespace impulse::physics {
 
-/// `count` spheres of random size, in layers from the height `bottom` upwards, inside a square
-/// around the origin that extends at least 1 m from its centre. They do not overlap. The same state
-/// of the engine gives the same spheres on every platform.
-std::vector<BodyDef> sphere_shower(int count, float half_width, float bottom, std::mt19937& engine);
+enum class ShowerKind : std::uint8_t { spheres, boxes, mixed };
 
-/// The highest point of all spheres, or 0 if that is lower.
+/// `count` bodies of random size, in layers from the height `bottom` upwards, inside a square
+/// around the origin that extends at least 1 m from its centre. They do not overlap, and boxes are
+/// turned at random. The same state of the engine gives the same bodies on every platform.
+std::vector<BodyDef> shower(ShowerKind kind, int count, float half_width, float bottom,
+                            std::mt19937& engine);
+
+/// A height that no body reaches above, or 0 if that is higher.
 float highest_point(const World& world);
 
-/// The nearest place inside the planes and above other spheres where a sphere fits. It moves
-/// straight up to avoid spheres.
+/// The nearest place inside the planes and above other bodies where a sphere fits. It moves
+/// straight up to avoid them. Boxes count as the spheres around them.
 math::Vec3 free_position(const World& world, const math::Vec3& wanted, float radius);
 
-/// Up to this speed a new sphere cannot pass through a resting one, because it moves less than the
-/// radius of the smallest sphere in each step.
-float safe_speed(const World& world, float radius);
+/// Up to this speed a new body cannot pass through a resting one, because it moves less than the
+/// inner radius of the smallest body in each step.
+float safe_speed(const World& world, const Shape& shape);
 
 } // namespace impulse::physics

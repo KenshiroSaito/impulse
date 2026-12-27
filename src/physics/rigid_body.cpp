@@ -1,5 +1,6 @@
 #include "physics/rigid_body.hpp"
 
+#include <algorithm>
 #include <cassert>
 
 namespace impulse::physics {
@@ -24,6 +25,21 @@ RigidBody make_body(const BodyDef& def) {
         body.inverse_inertia = {1.0F / diagonal.x, 1.0F / diagonal.y, 1.0F / diagonal.z};
     }
     return body;
+}
+
+float bounding_radius(const Shape& shape) {
+    if (const auto* sphere = std::get_if<Sphere>(&shape)) {
+        return sphere->radius;
+    }
+    return 0.5F * math::length(std::get<Box>(shape).size);
+}
+
+float inner_radius(const Shape& shape) {
+    if (const auto* sphere = std::get_if<Sphere>(&shape)) {
+        return sphere->radius;
+    }
+    const Vec3 size = std::get<Box>(shape).size;
+    return 0.5F * std::min({size.x, size.y, size.z});
 }
 
 Vec3 inertia(const Shape& shape, float mass) {

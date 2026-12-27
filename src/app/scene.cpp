@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <random>
 #include <variant>
 
@@ -20,6 +21,16 @@ Vec3 body_color(std::size_t index) {
                                 Vec3{0.85F, 0.55F, 0.05F}, Vec3{0.15F, 0.50F, 0.20F},
                                 Vec3{0.45F, 0.20F, 0.55F}, Vec3{0.75F, 0.75F, 0.72F}};
     return colors.at(index % colors.size());
+}
+
+/// Points with the same feature keep their color, so a point that jumps to another feature
+/// flickers.
+Vec3 feature_color(std::uint32_t feature) {
+    constexpr std::array colors{Vec3{1.0F, 0.9F, 0.1F}, Vec3{1.0F, 0.3F, 0.1F},
+                                Vec3{0.2F, 1.0F, 0.2F}, Vec3{0.2F, 0.6F, 1.0F},
+                                Vec3{1.0F, 0.3F, 1.0F}, Vec3{0.1F, 1.0F, 0.9F},
+                                Vec3{1.0F, 1.0F, 1.0F}, Vec3{0.6F, 0.4F, 1.0F}};
+    return colors.at(feature * 2654435769U >> 29U); // the top 3 bits mix all bits of the feature
 }
 
 /// The walls have no upper end in the simulation. Only their foot is drawn, to keep the view free.
@@ -57,9 +68,9 @@ physics::World make_scene() {
 
     // The scene must be the same in every run.
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed)
-    for (const physics::BodyDef& sphere :
-         physics::sphere_shower(80, pit_half_width, 1.0F, engine)) {
-        world.add_body(sphere);
+    for (const physics::BodyDef& body :
+         physics::shower(physics::ShowerKind::mixed, 80, pit_half_width, 1.0F, engine)) {
+        world.add_body(body);
     }
     return world;
 }
@@ -80,7 +91,6 @@ void draw_world(render::Renderer& renderer, const physics::World& world, float a
 
 void draw_debug(render::Renderer& renderer, const physics::World& world, float alpha,
                 const DebugView& view) {
-    constexpr Vec3 point_color{1.0F, 0.9F, 0.1F};
     constexpr Vec3 normal_color{0.1F, 1.0F, 0.9F};
     constexpr Vec3 velocity_color{1.0F, 0.1F, 0.6F};
     constexpr float normal_length = 0.3F;    // metres
@@ -89,7 +99,7 @@ void draw_debug(render::Renderer& renderer, const physics::World& world, float a
     for (const physics::Contact& contact : world.contacts()) {
         const Vec3& position = contact.point.position;
         if (view.contact_points) {
-            draw_cross(renderer, position, point_color);
+            draw_cross(renderer, position, feature_color(contact.point.feature));
         }
         if (view.contact_normals) {
             renderer.draw_line(position, position + contact.point.normal * normal_length,

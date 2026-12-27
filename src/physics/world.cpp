@@ -5,8 +5,6 @@
 #include <array>
 #include <bit>
 #include <cassert>
-#include <optional>
-#include <variant>
 
 namespace impulse::physics {
 
@@ -54,29 +52,32 @@ void World::find_contacts() {
     const auto count = static_cast<BodyId>(bodies_.size());
     for (BodyId a = 0; a < count; ++a) {
         const RigidBody& body_a = bodies_[a];
-        const auto* sphere_a = std::get_if<Sphere>(&body_a.shape);
-        if (sphere_a == nullptr) {
-            continue; // boxes do not collide until M2
-        }
         if (!body_a.is_static()) {
-            for (const Plane& plane : planes_) {
-                if (const auto point =
-                        collide_sphere_plane(body_a.pose.position, sphere_a->radius, plane)) {
-                    contacts_.push_back({.body_a = a, .body_b = no_body, .point = *point});
-                }
+            for (std::uint32_t plane = 0; plane < planes_.size(); ++plane) {
+                add_contacts({.body_a = a, .body_b = no_body, .plane = plane, .point = {}},
+                             collide(body_a.shape, body_a.pose, planes_[plane]));
             }
         }
+        const float radius_a = bounding_radius(body_a.shape);
         for (BodyId b = a + 1; b < count; ++b) {
             const RigidBody& body_b = bodies_[b];
-            const auto* sphere_b = std::get_if<Sphere>(&body_b.shape);
-            if (sphere_b == nullptr || (body_a.is_static() && body_b.is_static())) {
+            if (body_a.is_static() && body_b.is_static()) {
                 continue;
             }
-            if (const auto point = collide_spheres(body_a.pose.position, sphere_a->radius,
-                                                   body_b.pose.position, sphere_b->radius)) {
-                contacts_.push_back({.body_a = a, .body_b = b, .point = *point});
+            const float reach = radius_a + bounding_radius(body_b.shape);
+            if (math::length_squared(body_a.pose.position - body_b.pose.position) <=
+                reach * reach) {
+                add_contacts({.body_a = a, .body_b = b, .plane = 0, .point = {}},
+                             collide(body_a.shape, body_a.pose, body_b.shape, body_b.pose));
             }
         }
+    }
+}
+
+void World::add_contacts(Contact contact, const Manifold& manifold) {
+    for (const ContactPoint& point : manifold.points()) {
+        contact.point = point;
+        contacts_.push_back(contact);
     }
 }
 

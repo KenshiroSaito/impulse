@@ -5,6 +5,7 @@
 - The specification is [docs/spec/impulse.md](docs/spec/impulse.md). Read it before you start.
 - **One milestone at a time.**
   - M1 is split into four parts: M1a math, M1b loop and rendering, M1c physics, M1d UI and README.
+  - M2 is split into three parts: M2a box contacts, M2b stacking, M2c sleeping.
   - One change covers only one milestone or one part.
   - Stop when its "Done when" list is met, and do not start the next one.
   - The current milestone is shown in the [README](README.md#status).

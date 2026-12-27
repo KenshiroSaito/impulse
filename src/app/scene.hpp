@@ -8,7 +8,7 @@ namespace impulse::app {
 /// The pit is a square around the origin.
 inline constexpr float pit_half_width = 3.0F;
 
-/// Spheres of different sizes above the pit.
+/// Spheres and boxes of different sizes above the pit.
 physics::World make_scene();
 
 /// Draws the ground, the edge of the pit and the bodies, between the previous step (alpha 0) and

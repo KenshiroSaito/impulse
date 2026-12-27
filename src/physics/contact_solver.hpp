@@ -21,6 +21,7 @@ inline constexpr BodyId no_body = std::numeric_limits<BodyId>::max();
 struct Contact {
     BodyId body_a = no_body;
     BodyId body_b = no_body; // no_body when A touches a plane
+    std::uint32_t plane = 0; // the index of that plane
     ContactPoint point;
 };
 

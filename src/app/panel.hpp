@@ -44,11 +44,14 @@ private:
     bool step_requested_ = false;
     DebugView debug_view_;
 
+    bool spawn_box_ = true;
     float radius_ = 0.4F;
+    math::Vec3 size_{0.6F, 0.6F, 0.6F};
     float mass_ = 250.0F;
     math::Vec3 position_{0.0F, 4.0F, 0.0F};
     math::Vec3 velocity_{2.0F, 0.0F, 0.0F};
     int shower_count_ = 50;
+    int shower_kind_ = 2;    // the index of a physics::ShowerKind
     std::mt19937 engine_{1}; // NOLINT(bugprone-random-generator-seed): runs are repeatable
 };
 

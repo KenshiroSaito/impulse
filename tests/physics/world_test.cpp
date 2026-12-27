@@ -288,13 +288,16 @@ TEST_CASE("Spheres stay inside a pit", "[world]") {
     }
 }
 
-TEST_CASE("Boxes do not collide yet", "[world]") {
+TEST_CASE("Contacts with planes name the plane", "[world]") {
     World world;
-    world.add_plane({});
-    world.add_body({.shape = Box{}, .mass = 1.0F, .pose = {}});
-    world.add_body(sphere_at({0.0F, 0.6F, 0.0F}));
+    impulse::test::add_pit(world, 2.0F);
+    world.add_body(sphere_at({1.5F, 0.5F, -1.5F})); // in a corner
     world.step();
-    CHECK(world.contacts().empty());
+    REQUIRE(world.contacts().size() == 3);
+    for (const Contact& contact : world.contacts()) {
+        CHECK(contact.body_b == no_body);
+        CHECK(world.planes()[contact.plane].normal == contact.point.normal);
+    }
 }
 
 TEST_CASE("Contacts are ordered by body ID, planes first", "[world]") {
