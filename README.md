@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M1 (first playable version) is done.** Spheres fall, collide, roll and pile up in a pit, and the panel spawns more of them, changes the parameters and pauses the simulation. Next is M2, box collisions.
+**M2a (box contacts) is done.** Spheres and boxes fall, collide and come to rest in a pit, and the panel spawns more of them. Stacks of boxes do not stand yet; that is M2b, which comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -32,9 +32,9 @@ Hold the right mouse button to look around, move with W A S D, go up with Space 
 The panel has these parts:
 
 - **Pause, Step, Reset**: Step advances a paused simulation by one time step. Reset brings back the first scene and keeps the parameters.
-- **Spawn**: adds one sphere with the given radius, mass, position and velocity, or a shower of random ones.
+- **Spawn**: adds one sphere or box with the given size, mass, position and velocity, or a shower of random ones.
 - **Parameters**: gravity, restitution, friction and the time step.
-- **Debug drawing**: contact points (yellow), contact normals (cyan) and velocities (pink).
+- **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan) and velocities (pink).
 
 Ctrl-click a slider to type a value.
 
@@ -54,7 +54,7 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 Each time step does the following:
 
 1. Apply the actions that the user queued.
-2. Find the contacts between all spheres and planes.
+2. Find the contacts between all bodies and planes.
 3. Add gravity to the velocities.
 4. Solve the contacts: change the velocities so that bodies stop moving into each other.
 5. Move the bodies with the new velocities.
@@ -87,10 +87,11 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 
 ## Known limitations
 
-- Boxes do not collide until M2.
-- Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 2,000 bodies. M3 adds a broad phase.
-- There is no continuous collision detection. The panel limits the speed of new spheres so that they cannot pass through others, but a grazing contact can be missed, and spheres can get faster later.
-- Large piles never come to rest completely (see [Physics](#physics)). M2 adds warm starting and sleeping.
+- Stacks of three or more boxes creep sideways and tall ones fall over, because ten iterations are not enough to hold them (see [Boxes](#boxes)). M2b adds warm starting.
+- Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 1,500 bodies. M3 adds a broad phase.
+- There is no continuous collision detection. The panel limits the speed of new bodies so that they cannot pass through others, but a grazing contact can be missed, and bodies can get faster later.
+- Large piles never come to rest completely (see [Physics](#physics)). M2b and M2c add warm starting and sleeping.
+- A collision of boxes can add a little energy, in less than 0.1 % of the steps with contact. Restitution together with friction, or at several points at once, does not guarantee a loss, and a position correction can turn a body without changing its spin.
 - There is no rolling resistance, so a sphere on a level floor keeps rolling. The gyroscopic term is ignored.
 - Results are identical only for the same build on the same platform.
 
@@ -131,8 +132,16 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **Restitution and friction are set for the whole world**, which avoids rules for combining the values of two bodies.
 - **Planes are not bodies.** They are infinite, so they cannot go into the broad phase that M3 adds.
 - **User actions are commands** that take effect between two steps and are recorded. Replaying them gives a bitwise-identical state. They are applied while the simulation is paused too, so that the result is visible at once.
-- **New spheres never overlap others.** If the place is taken, the sphere starts above it.
-- **The speed of a new sphere is limited** to the radius of the smallest sphere per time step, the range in which it cannot pass through a resting one.
+- **New bodies never overlap others.** If the place is taken, the body starts above it.
+- **The speed of a new body is limited** to the inner radius of the smallest body per time step, the range in which it cannot pass through a resting one.
+
+### Boxes
+
+- **Two boxes are tested along 15 directions** (separating axis test): the three face normals of each and the nine cross products of their edges. If they overlap along all of them, they are pushed apart along the one with the least overlap.
+- **Faces are preferred to edges, and the first box to the second**, unless the other direction is better by more than 1 mm. For boxes at rest several directions are almost equally good. Without a fixed preference the choice could change in every step, and all contact points with it.
+- **When a face touches, the nearest face of the other box is clipped to its outline** (Sutherland–Hodgman). At most four points are kept: the deepest one and those that span the largest area.
+- **Each point has a feature number** that says which two edges it lies on. It stays the same while the boxes move a little, so M2b can recognise a contact from the step before.
+- **Pairs are first compared by the spheres around them**, which is much cheaper than testing 15 directions.
 
 ## License
 
