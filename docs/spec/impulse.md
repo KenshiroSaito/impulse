@@ -159,6 +159,12 @@ Done when (*initial* values):
 
 ### M2 Box collisions
 
+Split into three parts. The scope and the criteria below are for M2 as a whole.
+
+- **M2a**: narrow phase for boxes with feature IDs. Done when the face, edge and corner cases are tested, a dropped box comes to rest on the ground, and boxes can be spawned in the app.
+- **M2b**: persistent contacts and warm starting. Done when criteria 1 and 3 are met.
+- **M2c**: islands and sleeping. Done when criteria 2 and 4 are met.
+
 - **Narrow phase**: oriented boxes with SAT (15 axes), then clipping against the reference face (Sutherland–Hodgman) to build a manifold of up to 4 points; edge–edge contacts give one point. Box–plane and box–sphere are added too. SAT with clipping is chosen over GJK + EPA because EPA yields one point per step, which needs extra persistent-manifold machinery and stacks less stably.
 - **Persistent contacts**: each contact point carries a feature ID, and manifolds are matched across steps by these IDs. Warm starting depends on this.
 - **Solver**: sequential impulses (normal plus two friction directions) with accumulated-impulse clamping, warm starting and 10 velocity iterations by default, plus position correction.
