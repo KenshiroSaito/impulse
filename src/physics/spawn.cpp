@@ -33,11 +33,19 @@ math::Quaternion random_rotation(std::mt19937& engine) {
     }
 }
 
+constexpr float density = 1000.0F; // kg/m^3, like water
+
+BodyDef cube_at(float x, int row, float edge) {
+    return {.shape = Box{.size = {edge, edge, edge}},
+            .mass = density * edge * edge * edge,
+            .pose = {.position = {x, edge * (0.5F + static_cast<float>(row)), 0.0F},
+                     .orientation = {}}};
+}
+
 constexpr float max_radius = 0.45F; // of the spheres around the bodies of a shower
 constexpr float max_shift = 0.04F;  // bodies in cells of 1 m stay apart
 
 BodyDef random_body(ShowerKind kind, std::mt19937& engine) {
-    constexpr float density = 1000.0F; // kg/m^3, like water
     const bool box = kind == ShowerKind::boxes || (kind == ShowerKind::mixed && engine() % 2 == 0);
     if (box) {
         constexpr float min_edge = 0.25F;
@@ -85,6 +93,28 @@ std::vector<BodyDef> shower(ShowerKind kind, int count, float half_width, float 
         if (next == cells.size()) {
             next = 0;
             height += 1.0F;
+        }
+    }
+    return bodies;
+}
+
+std::vector<BodyDef> tower(int count, float edge) {
+    std::vector<BodyDef> bodies;
+    bodies.reserve(static_cast<std::size_t>(count));
+    for (int row = 0; row < count; ++row) {
+        bodies.push_back(cube_at(0.0F, row, edge));
+    }
+    return bodies;
+}
+
+std::vector<BodyDef> pyramid(int base, float edge) {
+    const float spacing = 1.05F * edge; // neighbours do not touch
+    std::vector<BodyDef> bodies;
+    for (int row = 0; row < base; ++row) {
+        const int count = base - row;
+        for (int i = 0; i < count; ++i) {
+            const float column = static_cast<float>(i) - 0.5F * static_cast<float>(count - 1);
+            bodies.push_back(cube_at(spacing * column, row, edge));
         }
     }
     return bodies;

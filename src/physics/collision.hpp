@@ -16,8 +16,10 @@ namespace impulse::physics {
 /// Where two shapes A and B touch or overlap.
 struct ContactPoint {
     math::Vec3 position;
-    math::Vec3 normal;  // unit length, from B towards A
-    float depth = 0.0F; // how far the shapes overlap along the normal, at least 0
+    math::Vec3 normal; // unit length, from B towards A
+    /// How far the shapes overlap along the normal. It can be slightly negative, for a gap, if they
+    /// touch at another point.
+    float depth = 0.0F;
     /// Says which parts of the shapes touch, such as an edge of A and a face of B. It is different
     /// for each point of a manifold and stays the same while the shapes move a little.
     std::uint32_t feature = 0;

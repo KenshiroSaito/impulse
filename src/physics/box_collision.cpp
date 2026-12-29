@@ -39,8 +39,12 @@ float extent(const OrientedBox& box, const Vec3& direction) {
 /// boxes at rest. In metres.
 constexpr float tolerance = 0.001F;
 
-/// Keeps up to four of the points at the corners of a flat convex polygon: the deepest one, up to
-/// the tolerance, and others that span a large area.
+/// Four cuts of a square leave 8 corners. Rounding can make a line cross the outline more often,
+/// but never more than once per corner, so each cut adds at most half as many corners again.
+constexpr std::size_t max_corners = 20;
+
+/// Keeps up to four of the points on the outline of a flat convex polygon: the outermost of the
+/// deepest ones, up to the tolerance, and others that span a large area.
 Manifold reduce(std::span<const ContactPoint> points) {
     Manifold manifold;
     if (points.size() <= Manifold::max_points) {
@@ -73,8 +77,15 @@ Manifold reduce(std::span<const ContactPoint> points) {
 
     const float deepest =
         std::ranges::max_element(points, {}, [](const ContactPoint& p) { return p.depth; })->depth;
-    const ContactPoint& first = take_best(
-        [&](const ContactPoint& p) { return p.depth >= deepest - tolerance ? 1.0F : 0.0F; });
+    Vec3 center;
+    for (const ContactPoint& p : points) {
+        center += p.position / static_cast<float>(points.size());
+    }
+    // Points can lie between two corners, on an edge. Starting from one of them would lose a corner
+    // and leave a stack without support there.
+    const ContactPoint& first = take_best([&](const ContactPoint& p) {
+        return p.depth >= deepest - tolerance ? math::length_squared(p.position - center) : -1.0F;
+    });
     const ContactPoint& second = take_best(
         [&](const ContactPoint& p) { return math::length_squared(p.position - first.position); });
     const ContactPoint& third =
@@ -87,6 +98,30 @@ Manifold reduce(std::span<const ContactPoint> points) {
     });
     return manifold;
 }
+
+/// Collects the points where a flat face meets a surface.
+class FaceContacts {
+public:
+    /// Points with a small gap count too. Without them, rounding errors would take away the support
+    /// of some corners of a face at rest, and the body would tilt.
+    void add(const ContactPoint& point) {
+        if (point.depth >= -tolerance) {
+            points_.at(size_++) = point;
+        }
+    }
+
+    /// Empty unless at least one point touches.
+    [[nodiscard]] Manifold manifold() const {
+        const auto points = std::span(points_).first(size_);
+        const bool touching =
+            std::ranges::any_of(points, [](const ContactPoint& p) { return p.depth >= 0.0F; });
+        return touching ? reduce(points) : Manifold{};
+    }
+
+private:
+    std::array<ContactPoint, max_corners> points_;
+    std::size_t size_ = 0;
+};
 
 /// A direction along which two boxes overlap least.
 struct Axis {
@@ -155,9 +190,7 @@ public:
     }
 
 private:
-    // Four cuts of a square leave 8 corners. Rounding can make a line cross the outline more often,
-    // but never more than once per corner, so each cut adds at most half as many corners again.
-    std::array<Corner, 20> corners_;
+    std::array<Corner, max_corners> corners_;
     std::size_t size_ = 0;
 };
 
@@ -238,19 +271,15 @@ Manifold face_contacts(const OrientedBox& reference, const OrientedBox& incident
     const Plane surface{.normal = axis.normal,
                         .offset = math::dot(axis.normal, reference.center) +
                                   reference.half[axis.index_a]};
-    std::array<ContactPoint, 20> points;
-    std::size_t count = 0;
+    FaceContacts contacts;
     for (const Corner& corner : polygon.corners()) {
         const float depth = -signed_distance(surface, corner.position);
-        if (depth >= 0.0F) {
-            points[count++] = {.position = corner.position + axis.normal * (0.5F * depth),
-                               .normal = reference_is_a ? -axis.normal : axis.normal,
-                               .depth = depth,
-                               .feature =
-                                   faces | corner.line_before << 7U | corner.line_after << 10U};
-        }
+        contacts.add({.position = corner.position + axis.normal * (0.5F * depth),
+                      .normal = reference_is_a ? -axis.normal : axis.normal,
+                      .depth = depth,
+                      .feature = faces | corner.line_before << 7U | corner.line_after << 10U});
     }
-    return reduce(std::span(points).first(count));
+    return contacts.manifold();
 }
 
 /// The middle of the edge of a box that is parallel to one of its axes and furthest in a direction.
@@ -330,21 +359,19 @@ Manifold collide_boxes(const Transform& pose_a, const Vec3& size_a, const Transf
 
 Manifold collide_box_plane(const Transform& pose, const Vec3& size, const Plane& plane) {
     const OrientedBox box = make_box(pose, size);
-    std::array<ContactPoint, 8> points;
-    std::size_t count = 0;
+    FaceContacts contacts;
     for (std::uint32_t corner = 0; corner < 8; ++corner) {
         Vec3 position = box.center;
         for (std::size_t i = 0; i < 3; ++i) {
             const bool positive = (corner >> i & 1U) != 0;
             position += box.axes[i] * (positive ? box.half[i] : -box.half[i]);
         }
-        const float depth = -signed_distance(plane, position);
-        if (depth >= 0.0F) {
-            points[count++] = {
-                .position = position, .normal = plane.normal, .depth = depth, .feature = corner};
-        }
+        contacts.add({.position = position,
+                      .normal = plane.normal,
+                      .depth = -signed_distance(plane, position),
+                      .feature = corner});
     }
-    return reduce(std::span(points).first(count));
+    return contacts.manifold();
 }
 
 } // namespace impulse::physics

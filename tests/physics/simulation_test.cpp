@@ -80,8 +80,11 @@ TEST_CASE("Replaying recorded commands gives exactly the same state", "[determin
     simulation.queue(Reset{});
     simulation.queue(AddBody{sphere_above_pit(6.0F)});
     run_steps(100);
+    simulation.queue(Clear{});
+    simulation.queue(AddBody{sphere_above_pit(1.0F)});
+    run_steps(50);
 
-    REQUIRE(simulation.recording().size() == 5);
+    REQUIRE(simulation.recording().size() == 7);
     const World replayed = replay(initial, simulation.recording(), simulation.step_count());
     CHECK(state_hash(replayed) == state_hash(simulation.world()));
 
@@ -124,6 +127,23 @@ TEST_CASE("Applying commands while paused does not change the run", "[determinis
     paused.step();
     unpaused.step();
     CHECK(state_hash(paused.world()) == state_hash(unpaused.world()));
+}
+
+TEST_CASE("Clear removes the bodies and keeps the planes and settings", "[simulation]") {
+    Simulation simulation{sphere_pit(4, 4)};
+    for (int i = 0; i < 60; ++i) {
+        simulation.step();
+    }
+    REQUIRE_FALSE(simulation.world().contacts().empty());
+    WorldSettings weightless;
+    weightless.gravity = {};
+    simulation.queue(ChangeSettings{weightless});
+    simulation.queue(Clear{});
+    simulation.apply_commands();
+    CHECK(simulation.world().bodies().empty());
+    CHECK(simulation.world().contacts().empty());
+    CHECK(simulation.world().planes().size() == 5);
+    CHECK(simulation.world().settings().gravity == impulse::math::Vec3{});
 }
 
 TEST_CASE("Reset restores the bodies and keeps the settings", "[simulation]") {
