@@ -138,3 +138,18 @@ TEST_CASE("safe_speed covers less than the smallest inner radius per step", "[sp
     world.add_body({.shape = Box{.size = {2.0F, 0.1F, 1.0F}}, .mass = 1.0F});
     CHECK_THAT(safe_speed(world, large), WithinRel(4.95F, 1e-5F));
 }
+
+TEST_CASE("A tower and a pyramid stand on the ground without gaps", "[spawn]") {
+    const std::vector<BodyDef> boxes = tower(3, 0.5F);
+    REQUIRE(boxes.size() == 3);
+    CHECK(boxes[0].pose.position == impulse::math::Vec3{0.0F, 0.25F, 0.0F});
+    CHECK(boxes[2].pose.position == impulse::math::Vec3{0.0F, 1.25F, 0.0F});
+    CHECK(boxes[0].mass == 125.0F);
+
+    const std::vector<BodyDef> wall = pyramid(3, 1.0F);
+    REQUIRE(wall.size() == 6);
+    CHECK(wall[0].pose.position.x == -wall[2].pose.position.x);
+    CHECK(wall[1].pose.position.x - wall[0].pose.position.x > 1.0F); // side by side
+    CHECK(wall[3].pose.position.y == 1.5F);
+    CHECK(wall[5].pose.position == impulse::math::Vec3{0.0F, 2.5F, 0.0F});
+}

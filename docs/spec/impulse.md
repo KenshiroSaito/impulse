@@ -166,8 +166,8 @@ Split into three parts. The scope and the criteria below are for M2 as a whole.
 - **M2c**: islands and sleeping. Done when criteria 2 and 4 are met.
 
 - **Narrow phase**: oriented boxes with SAT (15 axes), then clipping against the reference face (Sutherland–Hodgman) to build a manifold of up to 4 points; edge–edge contacts give one point. Box–plane and box–sphere are added too. SAT with clipping is chosen over GJK + EPA because EPA yields one point per step, which needs extra persistent-manifold machinery and stacks less stably.
-- **Persistent contacts**: each contact point carries a feature ID, and manifolds are matched across steps by these IDs. Warm starting depends on this.
-- **Solver**: sequential impulses (normal plus two friction directions) with accumulated-impulse clamping, warm starting and 10 velocity iterations by default, plus position correction.
+- **Persistent contacts**: each contact point carries a feature ID, and manifolds are matched across steps by these IDs, or by position where an ID has changed. Warm starting depends on this.
+- **Solver**: sequential impulses (normal plus two friction directions) with accumulated-impulse clamping, warm starting and 10 velocity iterations by default, plus position correction. The normal impulses of one manifold are solved together.
 - **Sleeping**:
   - Bodies connected by contacts form islands (union-find), and islands sleep as a whole.
   - An island sleeps when every body's speed stays below a threshold for 0.5 s (*initial*).

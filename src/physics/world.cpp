@@ -2,9 +2,13 @@
 
 #include "physics/collision.hpp"
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cassert>
+#include <cstddef>
+#include <tuple>
+#include <utility>
 
 namespace impulse::physics {
 
@@ -17,14 +21,27 @@ void World::add_plane(const Plane& plane) {
     planes_.push_back(plane);
 }
 
+void World::clear_bodies() {
+    bodies_.clear();
+    contacts_.clear(); // their impulses belong to the bodies that are gone
+}
+
 void World::set_settings(const WorldSettings& settings) {
     assert(settings.time_step > 0.0F);
+    // The impulse of a resting contact is its force times the time step.
+    const float ratio = settings.time_step / settings_.time_step;
+    for (Contact& contact : contacts_) {
+        contact.normal_impulse *= ratio;
+        contact.friction_impulse *= ratio;
+    }
     settings_ = settings;
 }
 
 void World::step() {
     const float seconds = settings_.time_step;
+    std::swap(contacts_, last_contacts_);
     find_contacts();
+    keep_impulses();
     solver_.prepare(bodies_, contacts_,
                     {.restitution = settings_.restitution,
                      .friction = settings_.friction,
@@ -35,6 +52,7 @@ void World::step() {
         }
     }
     solver_.solve(bodies_);
+    solver_.store_impulses(contacts_);
     for (std::size_t i = 0; i < bodies_.size(); ++i) {
         RigidBody& body = bodies_[i];
         body.previous_pose = body.pose;
@@ -78,6 +96,60 @@ void World::add_contacts(Contact contact, const Manifold& manifold) {
     for (const ContactPoint& point : manifold.points()) {
         contact.point = point;
         contacts_.push_back(contact);
+    }
+}
+
+namespace {
+
+/// The point of the last step that is the same as this one, or null. The bodies have moved by
+/// `movement` since then.
+const Contact* find_last(std::span<const Contact> last, const ContactPoint& point,
+                         const math::Vec3& movement) {
+    const auto same = std::ranges::find_if(
+        last, [&](const Contact& contact) { return contact.point.feature == point.feature; });
+    if (same != last.end()) {
+        return &*same;
+    }
+    // Where two corners meet, the feature can change although the point hardly moves.
+    constexpr float near = 0.05F; // metres
+    const Contact* nearest = nullptr;
+    float smallest = near * near;
+    for (const Contact& contact : last) {
+        const float distance =
+            math::length_squared(contact.point.position + movement - point.position);
+        if (distance < smallest) {
+            nearest = &contact;
+            smallest = distance;
+        }
+    }
+    return nearest;
+}
+
+} // namespace
+
+void World::keep_impulses() {
+    const auto pair = [](const Contact& contact) {
+        // In find_contacts(), A meets the planes before the other bodies.
+        return std::tuple(contact.body_a, contact.body_b != no_body, contact.plane, contact.body_b);
+    };
+    // Both lists are in the order of the pairs, so one pass through them is enough.
+    auto last = last_contacts_.begin();
+    for (auto first = contacts_.begin(); first != contacts_.end();) {
+        const auto current = pair(*first);
+        const auto is_other = [&](const Contact& contact) { return pair(contact) != current; };
+        const auto end = std::find_if(first, contacts_.end(), is_other);
+        last = std::find_if(last, last_contacts_.end(),
+                            [&](const Contact& contact) { return pair(contact) >= current; });
+        const auto last_end = std::find_if(last, last_contacts_.end(), is_other);
+        const RigidBody& body = bodies_[first->body_a];
+        const math::Vec3 movement = body.pose.position - body.previous_pose.position;
+        for (; first != end; ++first) {
+            if (const Contact* same = find_last({last, last_end}, first->point, movement)) {
+                first->normal_impulse = same->normal_impulse;
+                first->friction_impulse = same->friction_impulse;
+            }
+        }
+        last = last_end;
     }
 }
 

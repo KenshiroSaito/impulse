@@ -1,4 +1,4 @@
-#include "physics/simulation.hpp"
+#include "physics/spawn.hpp"
 #include "physics/world.hpp"
 #include "physics_test_support.hpp"
 
@@ -7,6 +7,11 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <random>
+#include <span>
+#include <vector>
 
 using namespace impulse::physics;
 using Catch::Matchers::WithinAbs;
@@ -31,7 +36,175 @@ float height_of(const RigidBody& body) {
            std::abs(rotation(1, 2)) * size.z;
 }
 
+/// The largest horizontal movement of any body at any time within `steps`.
+float largest_drift(World& world, int steps) {
+    const std::vector<RigidBody> start(world.bodies().begin(), world.bodies().end());
+    float largest = 0.0F;
+    for (int step = 0; step < steps; ++step) {
+        world.step();
+        for (std::size_t i = 0; i < start.size(); ++i) {
+            const Vec3 moved = world.bodies()[i].pose.position - start[i].pose.position;
+            largest = std::max(largest, std::hypot(moved.x, moved.z));
+        }
+    }
+    return largest;
+}
+
+World world_with(std::span<const BodyDef> bodies) {
+    World world;
+    world.add_plane({});
+    for (const BodyDef& body : bodies) {
+        world.add_body(body);
+    }
+    return world;
+}
+
 } // namespace
+
+TEST_CASE("A tower of ten boxes stands", "[box_world][stacking]") {
+    // Boxes that touch exactly, overlap a little or fall a little, straight or placed carelessly.
+    for (const float gap : {0.0F, 0.005F, 0.02F, -0.004F}) {
+        for (std::uint32_t seed = 0; seed < 4; ++seed) {
+            const float carelessness = seed == 0 ? 0.0F : 0.001F;
+            Random random(seed);
+            std::vector<BodyDef> bodies = tower(10, 1.0F);
+            for (std::size_t i = 0; i < bodies.size(); ++i) {
+                const Vec3 shift = random.vector(carelessness);
+                const float turn = random.number(-carelessness, carelessness);
+                bodies[i].pose.position += {shift.x, gap * static_cast<float>(i + 1), shift.z};
+                bodies[i].pose.orientation =
+                    impulse::math::from_axis_angle({0.0F, 1.0F, 0.0F}, turn);
+            }
+            World world = world_with(bodies);
+            CAPTURE(gap, seed);
+            CHECK(largest_drift(world, 600) < 0.01F);
+        }
+    }
+}
+
+TEST_CASE("Towers of smaller boxes stand", "[box_world][stacking]") {
+    // Rounding puts the boxes of 0.4 m slightly apart. The seed 17 once fell because of corners
+    // that had lost contact.
+    for (const float edge : {0.25F, 0.4F, 0.5F}) {
+        for (const std::uint32_t seed : {0U, 1U, 17U}) {
+            Random random(seed);
+            std::vector<BodyDef> bodies = tower(10, edge);
+            for (BodyDef& body : bodies) {
+                const Vec3 shift = random.vector(seed == 0 ? 0.0F : 0.001F * edge);
+                body.pose.position += {shift.x, 0.0F, shift.z};
+            }
+            World world = world_with(bodies);
+            CAPTURE(edge, seed);
+            CHECK(largest_drift(world, 600) < 0.01F);
+        }
+    }
+}
+
+TEST_CASE("A pyramid of 21 boxes stands", "[box_world][stacking]") {
+    World world = world_with(pyramid(6, 1.0F));
+    REQUIRE(world.bodies().size() == 21);
+    CHECK(largest_drift(world, 1200) < 0.01F);
+    for (const RigidBody& body : world.bodies()) {
+        CHECK(length(body.linear_velocity) < 1e-3F);
+    }
+}
+
+TEST_CASE("A pile of boxes comes to rest", "[box_world][stacking]") {
+    World world;
+    impulse::test::add_pit(world, 2.0F);
+    std::mt19937 engine; // NOLINT(bugprone-random-generator-seed): the test must be repeatable
+    for (const BodyDef& body : shower(ShowerKind::boxes, 100, 2.0F, 0.1F, engine)) {
+        world.add_body(body);
+    }
+    run(world, 600);
+    for (const RigidBody& body : world.bodies()) {
+        CHECK(length(body.linear_velocity) < 0.01F);
+    }
+}
+
+TEST_CASE("A tower keeps its impulses while it slides fast", "[box_world][stacking]") {
+    // It moves 0.2 m per step, much more than the distance between two points that count as one.
+    for (std::uint32_t seed = 1; seed <= 4; ++seed) {
+        Random random(seed);
+        std::vector<BodyDef> bodies = tower(5, 1.0F);
+        for (BodyDef& body : bodies) {
+            body.pose.orientation =
+                impulse::math::from_axis_angle({0.0F, 1.0F, 0.0F}, random.number(-1e-3F, 1e-3F));
+            body.angular_velocity = {0.0F, random.number(-0.01F, 0.01F), 0.0F};
+            body.linear_velocity = {12.0F, 0.0F, 0.0F};
+        }
+        World world = world_with(bodies);
+        WorldSettings settings;
+        settings.friction = 0.0F;
+        world.set_settings(settings);
+        run(world, 30);
+        for (int step = 0; step < 60; ++step) {
+            world.step();
+            for (const RigidBody& body : world.bodies()) {
+                // Starting from zero leaves the boxes sinking into each other.
+                REQUIRE(std::abs(body.linear_velocity.y) < 2e-3F);
+            }
+        }
+    }
+}
+
+TEST_CASE("A tower keeps its impulses while it spins fast", "[box_world][stacking]") {
+    // The corners move 0.1 m per step, so contacts must be recognised by their features.
+    std::vector<BodyDef> bodies;
+    for (int i = 0; i < 5; ++i) {
+        const float width = 1.0F - 0.1F * static_cast<float>(i);
+        bodies.push_back(box_at({0.0F, 0.5F + static_cast<float>(i), 0.0F}, {width, 1.0F, width}));
+        bodies.back().angular_velocity = {0.0F, 10.0F, 0.0F};
+    }
+    World world = world_with(bodies);
+    WorldSettings settings;
+    settings.friction = 0.0F;
+    world.set_settings(settings);
+    run(world, 60);
+    for (const RigidBody& body : world.bodies()) {
+        CHECK(std::abs(body.linear_velocity.y) < 1e-3F);
+    }
+}
+
+TEST_CASE("The ground carries the weight of a tower", "[box_world][stacking]") {
+    World world = world_with(tower(10, 1.0F));
+    run(world, 300);
+    float impulse = 0.0F;
+    for (const Contact& contact : world.contacts()) {
+        impulse += contact.body_b == no_body ? contact.normal_impulse : 0.0F;
+    }
+    const WorldSettings& settings = world.settings();
+    const float weight = 10.0F * 1000.0F * -settings.gravity.y;
+    CHECK_THAT(impulse, Catch::Matchers::WithinRel(weight * settings.time_step, 1e-3F));
+}
+
+TEST_CASE("A tower survives a change of the time step", "[box_world][stacking]") {
+    World world = world_with(tower(10, 1.0F));
+    run(world, 300);
+    WorldSettings settings = world.settings();
+    settings.time_step *= 0.25F;
+    world.set_settings(settings);
+    world.step();
+    for (const RigidBody& body : world.bodies()) {
+        // With impulses for the old time step, the boxes would jump.
+        CHECK(length(body.linear_velocity) < 5e-3F);
+    }
+}
+
+TEST_CASE("A perfectly elastic box that lands flat keeps its height", "[box_world]") {
+    World world;
+    WorldSettings settings;
+    settings.restitution = 1.0F;
+    world.set_settings(settings);
+    world.add_plane({});
+    world.add_body(box_at({0.0F, 3.0F, 0.0F}, {1.0F, 1.0F, 1.0F}));
+    float highest = 0.0F;
+    for (int step = 0; step < 3600; ++step) {
+        world.step();
+        highest = step >= 3400 ? std::max(highest, world.bodies()[0].pose.position.y) : 0.0F;
+    }
+    CHECK_THAT(highest, WithinAbs(3.0, 0.05));
+}
 
 TEST_CASE("A box dropped flat comes to rest", "[box_world]") {
     World world;
@@ -62,7 +235,8 @@ TEST_CASE("A tumbling box comes to rest on one of its faces", "[box_world]") {
         const RigidBody& body = world.bodies()[0];
         REQUIRE(length(body.linear_velocity) < 1e-3F);
         REQUIRE(length(body.angular_velocity) < 1e-3F);
-        REQUIRE(world.contacts().size() == 4);
+        // Three corners are enough. The fourth can stay above the ground by less than the slop.
+        REQUIRE(world.contacts().size() >= 3);
         const float height = height_of(body);
         REQUIRE(std::abs(body.pose.position.y - 0.5F * height) <= ContactSolver::slop + 1e-4F);
         REQUIRE(std::min({std::abs(height - size.x), std::abs(height - size.y),

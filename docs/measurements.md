@@ -113,3 +113,48 @@ Energy in 20,000 random collisions of two boxes without gravity, with random res
 | 0.5 | off | 103,047 | 64 | 9.5 % |
 | 0 | on | 143,661 | 65 (15 with one contact point) | 3.2 % |
 | 0 | off | 147,777 | 43 (0 with one contact point) | 3.2 % |
+
+## 2026-12-28: M2b stacking
+
+Machine and tools: as for M0. The time step is 1/60 s with 10 iterations, unless stated otherwise; all values are from a release build. Sleeping does not exist yet.
+
+| Criterion | Result |
+|---|---|
+| Tower of 10 boxes of 1 m, horizontal drift of the top box after 10 s | 0.001 mm |
+| The same, placed with gaps of -4 mm to 20 mm and errors of 1 mm and 1 mrad, 16 variants: largest movement of any box at any time | 1.2 mm |
+| Pyramid of 21 boxes, largest drift of any box after 10 s and 60 s | 2.1 mm, 2.1 mm |
+
+A complete pyramid with a base of 6 has 21 boxes, one more than the criterion asks for.
+
+What each measure contributes: 40 towers of ten boxes for each edge length, one exact and 39 with random errors of 0.1 % of the edge. The table counts the towers whose top box is less than 1 cm from its place after 10 s.
+
+| Left out | 0.25 m | 0.4 m | 0.5 m | 0.7 m | 1 m | Total of 200 |
+|---|---|---|---|---|---|---|
+| nothing | 40 | 40 | 40 | 40 | 40 | 200 |
+| warm starting | 0 | 0 | 0 | 0 | 0 | 0 |
+| solving a manifold together | 0 | 2 | 0 | 1 | 0 | 3 |
+| contacts with a gap of up to 1 mm | 39 | 0 | 39 | 34 | 39 | 151 |
+| matching by position | 33 | 32 | 39 | 37 | 39 | 180 |
+| starting from a corner | 38 | 37 | 39 | 40 | 39 | 193 |
+
+Limits, 8 towers of ten boxes with random errors, drift of the top box after 10 s:
+
+| Edge | 60 Hz, median | 60 Hz, largest | 120 Hz, largest |
+|---|---|---|---|
+| 0.1 m | 1.17 m | 3.38 m | 0.0001 m |
+| 0.2 m | 0.94 m | 3.63 m | 0.0001 m |
+
+Stacks of five boxes of 1 m with a heavier one on top, 6 variants, largest movement within 10 s: 0.5 mm for 10 times the mass, 1.3 mm for 20 times, 8 mm for 50 times. With 100 times the mass they fall.
+
+Boxes and spheres from a shower in the pit of the app. Mean step time over the last 5 s of 10 s of simulation (of 20 s for 80 and 500 bodies), two runs. The runs with 80 boxes were repeated because other programs had interrupted them.
+
+| Bodies | Boxes, M2a | Boxes, M2b | Spheres, M2a | Spheres, M2b |
+|---|---|---|---|---|
+| 80 | 0.21 ms | 0.20 ms, 0.20 ms | 0.11 ms | 0.14 ms, 0.14 ms |
+| 500 | 2.75 ms | 2.12 ms, 1.98 ms | 1.13 ms | 1.12 ms, 1.05 ms |
+| 1,000 | 6.87 ms | 5.53 ms, 5.03 ms | 2.92 ms | 2.48 ms, 2.44 ms |
+| 1,500 | 12.38 ms | 9.37 ms, 9.90 ms | 5.13 ms | 4.64 ms, 4.20 ms |
+
+An iteration costs more than before, but the piles have fewer contacts because the bodies no longer sink into each other. After 20 s, 500 boxes are at rest (RMS speed below 0.000001 m/s, 0.05 m/s in M2a) and 500 spheres move at 0.0015 m/s.
+
+Energy in the random collisions of M2a, with friction and correction: 81 of 97,674 steps with contact gain energy, by up to 9.5 %, as before.

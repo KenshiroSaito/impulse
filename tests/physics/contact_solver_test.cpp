@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <vector>
@@ -198,4 +199,63 @@ TEST_CASE("Correction removes part of the overlap beyond the slop", "[contact_so
     CHECK(impulse::test::difference(moved_b, up * -0.005F) <= 1e-6F);
     CHECK(bodies[0].linear_velocity == Vec3{}); // no kinetic energy is added
     CHECK(bodies[1].linear_velocity == Vec3{});
+}
+
+TEST_CASE("The solver keeps impulses that are already right", "[contact_solver]") {
+    // A box on a slope: the normal impulses hold it up and friction keeps it from sliding.
+    constexpr float seconds = 1.0F / 60.0F;
+    const Vec3 normal = normalize(Vec3{0.3F, 1.0F, 0.1F});
+    const RigidBody resting = make_body({.shape = Box{}, .mass = 2.0F});
+    std::vector<Contact> contacts;
+    for (const float x : {-0.5F, 0.5F}) {
+        for (const float z : {-0.5F, 0.5F}) {
+            contacts.push_back(
+                {.body_a = 0, .point = {.position = {x, -0.5F, z}, .normal = normal}});
+        }
+    }
+    const ContactSolver::Parameters parameters{
+        .restitution = 0.0F, .friction = 0.8F, .time_step = seconds};
+    const Vec3 gravity{0.0F, -9.81F * seconds, 0.0F};
+    const auto step = [&] {
+        std::array bodies{resting};
+        ContactSolver solver;
+        solver.prepare(bodies, contacts, parameters);
+        bodies[0].linear_velocity = gravity;
+        solver.solve(bodies);
+        solver.store_impulses(contacts);
+        return length(bodies[0].linear_velocity) + length(bodies[0].angular_velocity);
+    };
+    for (int i = 0; i < 100; ++i) {
+        step();
+    }
+    CHECK(step() <= 1e-5F);
+
+    Vec3 total;
+    const std::vector<Contact> before = contacts;
+    step();
+    for (std::size_t i = 0; i < contacts.size(); ++i) {
+        const Contact& contact = contacts[i];
+        CHECK(std::abs(contact.normal_impulse - before[i].normal_impulse) <= 1e-5F);
+        CHECK(impulse::test::difference(contact.friction_impulse, before[i].friction_impulse) <=
+              1e-5F);
+        CHECK(std::abs(dot(contact.friction_impulse, normal)) <= 1e-6F);
+        total += normal * contact.normal_impulse + contact.friction_impulse;
+    }
+    CHECK(impulse::test::difference(total, gravity * -2.0F) <= 1e-5F);
+}
+
+TEST_CASE("A gap closes but does not turn into an overlap", "[contact_solver]") {
+    constexpr float seconds = 1.0F / 60.0F;
+    std::array bodies{make_body({.shape = Sphere{}, .mass = 1.0F})};
+    const Vec3 up{0.0F, 1.0F, 0.0F};
+    const std::array contacts{
+        Contact{.body_a = 0, .point = {.position = {}, .normal = up, .depth = -0.001F}}};
+    ContactSolver solver;
+    for (const float speed : {0.03F, 0.9F}) {
+        bodies[0].linear_velocity = up * -speed;
+        solver.prepare(bodies, contacts, {.time_step = seconds});
+        solver.solve(bodies);
+        CHECK(impulse::test::difference(bodies[0].linear_velocity,
+                                        up * -std::min(speed, 0.001F / seconds)) <= 1e-6F);
+    }
 }

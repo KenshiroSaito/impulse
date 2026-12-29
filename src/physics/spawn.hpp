@@ -18,6 +18,13 @@ enum class ShowerKind : std::uint8_t { spheres, boxes, mixed };
 std::vector<BodyDef> shower(ShowerKind kind, int count, float half_width, float bottom,
                             std::mt19937& engine);
 
+/// `count` cubes that stand exactly on top of each other, the lowest one on the ground y = 0.
+std::vector<BodyDef> tower(int count, float edge);
+
+/// A wall of cubes on the ground y = 0 with `base` cubes in the lowest row and one less in each row
+/// above it.
+std::vector<BodyDef> pyramid(int base, float edge);
+
 /// A height that no body reaches above, or 0 if that is higher.
 float highest_point(const World& world);
 

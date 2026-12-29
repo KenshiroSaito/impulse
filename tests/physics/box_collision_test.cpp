@@ -164,6 +164,39 @@ TEST_CASE("Eight overlapping corners are reduced to a wide square", "[box_collis
     }
 }
 
+TEST_CASE("Corners just above a surface count while others touch it", "[box_collision]") {
+    // The box leans on two corners. The other two are above the plane, or the box, by the gap.
+    for (const float gap : {0.0005F, 0.002F}) {
+        const Quaternion lean = impulse::math::from_axis_angle({0.0F, 0.0F, 1.0F}, gap);
+        const Transform pose = at({0.0F, 0.5F + 0.5F * gap - 1e-5F, 0.0F}, lean);
+        const Manifold on_plane = collide_box_plane(pose, cube, Plane{});
+        const Manifold on_box =
+            collide_boxes(pose, cube, at({0.0F, -1.0F, 0.0F}), {3.0F, 2.0F, 3.0F});
+        for (const Manifold& manifold : {on_plane, on_box}) {
+            CHECK(manifold.points().size() == (gap < 0.001F ? 4 : 2));
+        }
+        const Transform above = at(pose.position + up * 1e-4F, lean);
+        CHECK(collide_box_plane(above, cube, Plane{}).empty()); // no corner touches
+    }
+}
+
+TEST_CASE("Equal boxes touch at all four corners", "[box_collision]") {
+    // Turned a little, their outlines also cross in the middle of the edges.
+    for (int i = -20; i <= 20; ++i) {
+        const Quaternion turn =
+            impulse::math::from_axis_angle({0.0F, 1.0F, 0.0F}, static_cast<float>(i) * 1e-4F);
+        const Manifold manifold = collide_boxes(
+            {.position = {0.0F, 0.999F, 0.0F}, .orientation = turn}, {1.0F, 1.0F, 1.0F},
+            {.position = {}, .orientation = {}}, {1.0F, 1.0F, 1.0F});
+        const auto points = manifold.points();
+        REQUIRE(points.size() == 4);
+        for (const ContactPoint& point : points) {
+            REQUIRE(std::abs(std::abs(point.position.x) - 0.5F) <= 0.01F);
+            REQUIRE(std::abs(std::abs(point.position.z) - 0.5F) <= 0.01F);
+        }
+    }
+}
+
 TEST_CASE("A corner touches a face at one point", "[box_collision]") {
     // The box stands on a corner, half a diagonal below its centre.
     const Quaternion orientation = turn({1.0F, 0.0F, -1.0F}, 54.7356F);
@@ -229,7 +262,7 @@ TEST_CASE("Random boxes touch exactly when they overlap", "[box_collision]") {
         const Vec3 normal = manifold.points()[0].normal;
         for (const ContactPoint& point : manifold.points()) {
             REQUIRE(point.normal == normal);
-            REQUIRE(point.depth >= 0.0F);
+            REQUIRE(point.depth >= -0.001F); // a small gap, if another point touches
             // The overlap reaches half the depth to both sides of a point.
             const Vec3 half = normal * (0.5F * point.depth);
             REQUIRE(outside(point.position - half, pair.a, pair.size_a) <= 1e-4F);

@@ -26,6 +26,7 @@ class World {
 public:
     BodyId add_body(const BodyDef& def);
     void add_plane(const Plane& plane);
+    void clear_bodies();
     void set_settings(const WorldSettings& settings);
 
     /// Advances the simulation by one time step.
@@ -41,11 +42,14 @@ public:
 private:
     void find_contacts();
     void add_contacts(Contact contact, const Manifold& manifold);
+    /// Starts from the impulses of the last step, so that the solver converges over several steps.
+    void keep_impulses();
 
     std::vector<RigidBody> bodies_;
     std::vector<Plane> planes_;
     WorldSettings settings_;
     std::vector<Contact> contacts_;
+    std::vector<Contact> last_contacts_; // of the step before
     ContactSolver solver_;
 };
 

@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M2a (box contacts) is done.** Spheres and boxes fall, collide and come to rest in a pit, and the panel spawns more of them. Stacks of boxes do not stand yet; that is M2b, which comes next.
+**M2b (stacking) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand. M2c (sleeping) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -32,6 +32,7 @@ Hold the right mouse button to look around, move with W A S D, go up with Space 
 The panel has these parts:
 
 - **Pause, Step, Reset**: Step advances a paused simulation by one time step. Reset brings back the first scene and keeps the parameters.
+- **Tower, Pyramid**: replace all bodies with 10 or 21 stacked boxes.
 - **Spawn**: adds one sphere or box with the given size, mass, position and velocity, or a shower of random ones.
 - **Parameters**: gravity, restitution, friction and the time step.
 - **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan) and velocities (pink).
@@ -83,16 +84,15 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 
 **Friction** works in the same way along a tangent $t$. The impulse that stops the sliding is $j_t = -v_t / k_t$, with $k_t$ defined like $k$. Coulomb's law limits it to $|j_t| \le \mu j$. For a solid sphere of radius $r$ on the ground, $I = \frac{2}{5} m r^2$ gives $k_t = \frac{1}{m} + \frac{r^2}{I} = \frac{7}{2m}$. Stopping the slip therefore takes 2/7 of the momentum, and a sliding sphere ends up rolling at 5/7 of its initial speed. A test checks this.
 
-**Several contacts** affect each other, because an impulse at one contact changes the speeds at its neighbours. The solver goes through all contacts ten times and corrects each impulse in turn. It is in [contact_solver.cpp](src/physics/contact_solver.cpp).
+**Several contacts** affect each other, because an impulse at one contact changes the speeds at its neighbours. The solver goes through all contacts ten times and corrects the impulses in turn. It starts from the impulses of the last step, which are almost right for bodies at rest. It is in [contact_solver.cpp](src/physics/contact_solver.cpp).
 
 ## Known limitations
 
-- Stacks of three or more boxes creep sideways and tall ones fall over, because ten iterations are not enough to hold them (see [Boxes](#boxes)). M2b adds warm starting.
+- Towers of ten boxes smaller than 0.25 m fall over at 60 steps per second, and so does a stack of five when the top box is 100 times heavier than the others. With 120 steps per second, ten boxes of 0.1 m stand.
 - Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 1,500 bodies. M3 adds a broad phase.
 - There is no continuous collision detection. The panel limits the speed of new bodies so that they cannot pass through others, but a grazing contact can be missed, and bodies can get faster later.
-- Large piles never come to rest completely (see [Physics](#physics)). M2b and M2c add warm starting and sleeping.
 - A collision of boxes can add a little energy, in less than 0.1 % of the steps with contact. Restitution together with friction, or at several points at once, does not guarantee a loss, and a position correction can turn a body without changing its spin.
-- There is no rolling resistance, so a sphere on a level floor keeps rolling. The gyroscopic term is ignored.
+- There is no rolling resistance, so a sphere on a level floor keeps rolling, and piles with spheres can take long to come to rest. The gyroscopic term is ignored.
 - Results are identical only for the same build on the same platform.
 
 ## Design notes
@@ -127,7 +127,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 
 - **Overlap is corrected with split impulses, not Baumgarte stabilisation.** The correction is a separate velocity that moves the bodies for one step and is then discarded. Baumgarte adds it to the real velocity, which gives energy to the bodies. Bodies that already separate fast enough are not pushed; without this rule, a ball with restitution 1 dropped from 10 m rose to 10.19 m within two minutes.
 - **A bounce uses the speed before gravity is applied in that step.** Using the speed afterwards added g Δt to every bounce, so a ball with restitution 1 rose higher each time.
-- **Contacts are solved in 10 iterations with accumulated impulses.** Only the total impulse of a contact must push, so later iterations can correct earlier ones. In a pile of 500 spheres this leaves a residual speed of about 0.1 m/s; 40 iterations leave 0.02 m/s. Warm starting (M2) should give this without the extra iterations.
+- **Contacts are solved in 10 iterations with accumulated impulses.** Only the total impulse of a contact must push, so later iterations can correct earlier ones. Without warm starting (see [Stacking](#stacking)) this left a residual speed of about 0.1 m/s in a pile of 500 spheres.
 - **Friction uses two directions with one shared limit**, μ times the normal impulse, so it is equally strong in every direction.
 - **Restitution and friction are set for the whole world**, which avoids rules for combining the values of two bodies.
 - **Planes are not bodies.** They are infinite, so they cannot go into the broad phase that M3 adds.
@@ -140,8 +140,20 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **Two boxes are tested along 15 directions** (separating axis test): the three face normals of each and the nine cross products of their edges. If they overlap along all of them, they are pushed apart along the one with the least overlap.
 - **Faces are preferred to edges, and the first box to the second**, unless the other direction is better by more than 1 mm. For boxes at rest several directions are almost equally good. Without a fixed preference the choice could change in every step, and all contact points with it.
 - **When a face touches, the nearest face of the other box is clipped to its outline** (Sutherland–Hodgman). At most four points are kept: the deepest one and those that span the largest area.
-- **Each point has a feature number** that says which two edges it lies on. It stays the same while the boxes move a little, so M2b can recognise a contact from the step before.
+- **Each point has a feature number** that says which two edges it lies on. It stays the same while the boxes move a little, so a contact can be recognised in the next step.
 - **Pairs are first compared by the spheres around them**, which is much cheaper than testing 15 directions.
+
+### Stacking
+
+Ten iterations cannot carry the weight of a tower from the top to the ground. Five measures together make it stand; without any one of them, some towers of ten boxes fall or lean ([measurements](docs/measurements.md)).
+
+- **Warm starting.** Each contact starts with its impulse from the last step, so the solver converges over many steps instead of starting again in each one. When the time step changes, the impulses are scaled with it.
+- **Contacts are recognised by their feature, or else by their position.** Where the corners of two equal boxes meet, the edges that form a contact point can change although the point hardly moves. Such a point takes the impulse of the nearest one within 5 cm, after subtracting the movement of the body.
+- **The points of one manifold are solved together.** One after the other, the first corner takes too much load and tilts the box. Four points on a plane have no unique solution, so the solver takes the one that changes the impulses least. If a point would have to pull, the points are solved in turn after all.
+- **Corners up to 1 mm above a surface count as contacts** if another point touches. Rounding errors otherwise remove the support of some corners of a flat box. The solver lets such a corner fall until the gap is closed.
+- **The first of the four points kept is a corner of the overlap.** Two equal boxes that are turned slightly also cross in the middle of their edges, and starting from such a point lost a corner.
+
+Splitting each step into ten substeps was tried as well. It held taller towers than plain warm starting, but let ten boxes move by 1 cm to 4 cm, so it was not needed once the measures above were in place.
 
 ## License
 
