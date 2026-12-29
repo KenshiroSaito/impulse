@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <utility>
 
 namespace impulse::app {
@@ -23,6 +24,14 @@ constexpr int max_bodies = 1500;
 constexpr ImGuiSliderFlags clamped = ImGuiSliderFlags_AlwaysClamp; // also for typed values
 // NOLINTNEXTLINE(bugprone-signed-bitwise): ImGui declares its flags as int
 constexpr ImGuiSliderFlags clamped_logarithmic = clamped | ImGuiSliderFlags_Logarithmic;
+
+/// Replaces all bodies.
+void load(physics::Simulation& simulation, std::span<const physics::BodyDef> bodies) {
+    simulation.queue(physics::Clear{});
+    for (const physics::BodyDef& body : bodies) {
+        simulation.queue(physics::AddBody{body});
+    }
+}
 
 void draw_parameters(physics::Simulation& simulation) {
     if (!ImGui::CollapsingHeader("Parameters", ImGuiTreeNodeFlags_DefaultOpen)) {
@@ -132,6 +141,14 @@ void Panel::draw_simulation(const Timings& timings, physics::Simulation& simulat
     ImGui::SameLine();
     if (ImGui::Button("Reset")) {
         simulation.queue(physics::Reset{});
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Tower")) {
+        load(simulation, physics::tower(10, 0.5F));
+    }
+    ImGui::SameLine();
+    if (ImGui::Button("Pyramid")) {
+        load(simulation, physics::pyramid(6, 0.5F));
     }
 }
 
