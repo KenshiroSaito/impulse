@@ -90,6 +90,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 ## Known limitations
 
 - Towers of ten boxes smaller than 0.25 m are not stable at 60 steps per second. They fall asleep before they tilt, but fall over when something keeps them awake. With 120 steps per second, ten boxes of 0.1 m stand without sleeping. A stack of five usually falls over when the top box is 100 times heavier than the others.
+- A tall tower that is made to sway by a strong push settles slowly at 60 steps per second and can still fall over much later. With 120 steps per second the sway dies down.
 - Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 1,500 bodies. M3 adds a broad phase.
 - There is no continuous collision detection. The panel limits the speed of new bodies so that they cannot pass through others, but a grazing contact can be missed, and bodies can get faster later.
 - A collision of boxes can add a little energy, in less than 0.1 % of the steps with contact. Restitution together with friction, or at several points at once, does not guarantee a loss, and a position correction can turn a body without changing its spin.

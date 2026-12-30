@@ -195,3 +195,17 @@ Mean step time over the last 5 s, two copies of the same shower stepped in turn.
 While nothing sleeps, looking for islands costs too little to measure (1,500 boxes: 8.92 ms with sleeping, 8.90 ms without).
 
 Towers of ten boxes of 0.1 m to 0.2 m, 8 variants each, after 10 s: with sleeping all 24 stand, without it 1 of 24. With sleeping, 1 of 6 stacks of five boxes with a 100 times heavier one on top stands, and 6 of 6 with 50 times the mass.
+
+Box 5 of a sleeping tower of ten boxes is pushed, 24 variants with differences of 0.01 mm. The table counts the towers that stand after 60 s, and how many of these sleep. Swaying towers stay awake: for 5 m/s, 40 variants gave the same results after 15 s with and without sleeping.
+
+| Push | Edge | Rate | Standing | Asleep |
+|---|---|---|---|---|
+| 1 m/s | 1 m | 60 Hz | 24 | 24 |
+| 2 m/s | 1 m | 60 Hz | 24 | 24 |
+| 3 m/s | 1 m | 60 Hz | 3 | 2 |
+| 4 m/s | 1 m | 60 Hz | 13 | 2 |
+| 5 m/s | 1 m | 60 Hz | 3 | 0 |
+| 5 m/s | 1 m | 120 Hz | 24 | 24 |
+| 2 m/s | 0.5 m | 60 Hz | 3 | 3 |
+
+Up to 20 s after the push of 3 m/s all 24 towers still stood, so the sway itself makes them fall later.
