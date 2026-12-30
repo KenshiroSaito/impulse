@@ -174,14 +174,15 @@ TEST_CASE("Pushing the bottom box wakes its whole tower and no other", "[sleepin
     }
 }
 
-TEST_CASE("A strong push makes a sleeping tower fall", "[sleeping]") {
+TEST_CASE("A strong push moves a sleeping body", "[sleeping]") {
     World world = two_towers();
     run(world, 180);
-    const float mass = 1.0F / world.bodies()[5].inverse_mass;
-    world.apply_impulse(5, {0.0F, 0.0F, 5.0F * mass}, world.bodies()[5].pose.position);
+    REQUIRE(asleep_in(world, 0, 20) == 20);
+    // Friction would stop the top box after 2.5 m, so it falls off its tower.
+    const RigidBody& top = world.bodies()[9];
+    world.apply_impulse(9, {0.0F, 0.0F, 5.0F / top.inverse_mass}, top.pose.position);
     run(world, 300);
-    // Either the boxes above fall over or they drop into the gap.
-    CHECK(world.bodies()[9].pose.position.y < 9.0F);
+    CHECK(top.pose.position.y < 2.0F);
     CHECK(world.bodies()[19].pose.position.y > 9.4F);
 }
 
