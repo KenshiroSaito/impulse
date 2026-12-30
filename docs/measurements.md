@@ -158,3 +158,40 @@ Boxes and spheres from a shower in the pit of the app. Mean step time over the l
 An iteration costs more than before, but the piles have fewer contacts because the bodies no longer sink into each other. After 20 s, 500 boxes are at rest (RMS speed below 0.000001 m/s, 0.05 m/s in M2a) and 500 spheres move at 0.0015 m/s.
 
 Energy in the random collisions of M2a, with friction and correction: 81 of 97,674 steps with contact gain energy, by up to 9.5 %, as before.
+
+## 2026-12-29: M2c sleeping
+
+Machine and tools: as for M0. The time step is 1/60 s with 10 iterations; all values are from a release build.
+
+| Criterion | Result |
+|---|---|
+| Tower of 10 boxes of 1 m, the 16 variants of M2b: time until all boxes sleep | at most 1.22 s |
+| Towers of 10 boxes with edges of 0.25 m to 1 m, the 200 variants of M2b | at most 0.83 s |
+| Pyramid of 21 boxes | 0.58 s |
+| The bottom box of a sleeping tower is pushed at 0.2 m/s, 5 times for each of these 217 stacks | all boxes of the stack wake in the next step and sleep again within 3 s |
+| Largest horizontal movement of any box after the 5 pushes | 2.0 mm |
+
+Time until every body in the pit of the app sleeps, 5 random showers each, stopped after 30 s. If some bodies stay awake, the table gives the number that sleep at the end:
+
+| Bodies | Boxes | Boxes and spheres | Spheres |
+|---|---|---|---|
+| 80 | 3.1 s to 3.6 s | 72 to 75 of 80 | 12.6 s, 21.1 s, 24.4 s, 79 of 80 twice |
+| 500 | 4.2 s to 5.6 s | 8.1 s, 9.4 s, 20.1 s, 8 and 10 of 500 | 9.0 s, 498 of 500 twice, 7 and 10 of 500 |
+
+1,000 boxes took 7.4 s and 11.3 s, and 1,500 boxes 13.7 s, 14.2 s and 20.4 s. The bodies that stay awake are mostly spheres that spin about the vertical axis, and a few boxes that swing about the line through two contact points. The model has nothing that slows them. When such a body touches a pile, the whole pile stays awake.
+
+The speed limit was chosen from 0.01, 0.02, 0.05 and 0.1 m/s. For boxes it makes little difference (500 boxes slept after 6.6, 5.9, 5.3 and 5.3 s). With spheres, more bodies fall asleep with 0.05 m/s than with 0.02 m/s: 75 and 78 instead of 70 and 74 of 80 mixed bodies after 60 s.
+
+Mean step time over the last 5 s, two copies of the same shower stepped in turn. All boxes were asleep by then; of the 500 spheres, 497 were.
+
+| Bodies | Awake | Sleeping |
+|---|---|---|
+| 80 boxes | 0.20 ms | below 0.0001 ms |
+| 500 boxes | 1.96 ms, 1.98 ms | 0.0002 ms |
+| 1,000 boxes | 4.98 ms | 0.0006 ms |
+| 1,500 boxes | 8.62 ms | 0.0010 ms |
+| 500 spheres | 1.08 ms, 1.05 ms | 0.17 ms |
+
+While nothing sleeps, looking for islands costs too little to measure (1,500 boxes: 8.92 ms with sleeping, 8.90 ms without).
+
+Towers of ten boxes of 0.1 m to 0.2 m, 8 variants each, after 10 s: with sleeping all 24 stand, without it 1 of 24. With sleeping, 1 of 6 stacks of five boxes with a 100 times heavier one on top stands, and 6 of 6 with 50 times the mass.

@@ -170,8 +170,8 @@ Split into three parts. The scope and the criteria below are for M2 as a whole.
 - **Solver**: sequential impulses (normal plus two friction directions) with accumulated-impulse clamping, warm starting and 10 velocity iterations by default, plus position correction. The normal impulses of one manifold are solved together.
 - **Sleeping**:
   - Bodies connected by contacts form islands (union-find), and islands sleep as a whole.
-  - An island sleeps when every body's speed stays below a threshold for 0.5 s (*initial*).
-  - Contact with an awake body, an applied impulse or a UI action wakes the island.
+  - An island sleeps when the speed of every point of its bodies stays below 0.05 m/s for 0.5 s (*initial*).
+  - Contact with an awake body, an applied impulse or a UI action wakes the island. In the app, clicking a body applies an impulse.
 - **Debug drawing**: manifold points coloured by feature, islands coloured, sleeping bodies dimmed.
 
 Done when (*initial* values):
