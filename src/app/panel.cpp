@@ -51,6 +51,8 @@ void draw_parameters(physics::Simulation& simulation) {
         settings.time_step = 1.0F / static_cast<float>(rate);
         changed = true;
     }
+    changed |= ImGui::Checkbox("Sleeping", &settings.sleeping);
+    ImGui::SameLine();
     if (ImGui::Button("Defaults")) {
         settings = {};
         changed = true;
@@ -61,11 +63,12 @@ void draw_parameters(physics::Simulation& simulation) {
 }
 
 void draw_controls() {
-    if (ImGui::CollapsingHeader("Camera", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (ImGui::CollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
         ImGui::TextUnformatted("Right mouse button: look around\n"
                                "W A S D: move\n"
                                "Space or E: up    Left Ctrl or Q: down\n"
-                               "Shift: faster");
+                               "Shift: faster\n"
+                               "Left click on a body: push it");
     }
 }
 
@@ -106,9 +109,13 @@ void Panel::draw(GLFWwindow* window, const GlInfo& gl, const Timings& timings,
         draw_spawn(simulation);
         draw_parameters(simulation);
         if (ImGui::CollapsingHeader("Debug drawing", ImGuiTreeNodeFlags_DefaultOpen)) {
+            constexpr float second_column = 170.0F;
             ImGui::Checkbox("Contact points", &debug_view_.contact_points);
+            ImGui::SameLine(second_column);
             ImGui::Checkbox("Contact normals", &debug_view_.contact_normals);
             ImGui::Checkbox("Velocities", &debug_view_.velocities);
+            ImGui::SameLine(second_column);
+            ImGui::Checkbox("Islands", &debug_view_.islands);
         }
         draw_controls();
         draw_build(window, gl);
@@ -125,8 +132,10 @@ void Panel::draw_simulation(const Timings& timings, physics::Simulation& simulat
     ImGui::Text("Step: mean %.3f ms, max %.3f ms",
                 static_cast<double>(timings.step_milliseconds.mean()),
                 static_cast<double>(timings.step_milliseconds.max()));
-    ImGui::Text("Bodies: %zu   Contacts: %zu", simulation.world().bodies().size(),
-                simulation.world().contacts().size());
+    const physics::World& world = simulation.world();
+    ImGui::Text("Bodies: %zu (%td asleep)   Contacts: %zu", world.bodies().size(),
+                std::ranges::count_if(world.bodies(), &physics::RigidBody::asleep),
+                world.contacts().size());
 
     if (ImGui::Button(paused_ ? "Resume" : "Pause")) {
         paused_ = !paused_;

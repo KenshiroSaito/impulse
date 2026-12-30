@@ -5,8 +5,10 @@
 #include "physics/spawn.hpp"
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <numbers>
 #include <random>
 #include <variant>
 
@@ -21,6 +23,18 @@ Vec3 body_color(std::size_t index) {
                                 Vec3{0.85F, 0.55F, 0.05F}, Vec3{0.15F, 0.50F, 0.20F},
                                 Vec3{0.45F, 0.20F, 0.55F}, Vec3{0.75F, 0.75F, 0.72F}};
     return colors.at(index % colors.size());
+}
+
+/// Neighbouring IDs get very different hues.
+Vec3 island_color(physics::BodyId island) {
+    // Multiples of the golden ratio are spread evenly around the circle of hues.
+    const float hue = static_cast<float>(island * 2654435769U >> 8U) / 16777216.0F;
+    const auto channel = [&](float offset) {
+        const float wave =
+            0.5F + 0.5F * std::cos(2.0F * std::numbers::pi_v<float> * (hue - offset));
+        return 0.05F + 0.75F * wave * wave;
+    };
+    return {channel(0.0F), channel(1.0F / 3.0F), channel(2.0F / 3.0F)};
 }
 
 /// Points with the same feature keep their color, so a point that jumps to another feature
@@ -75,16 +89,20 @@ physics::World make_scene() {
     return world;
 }
 
-void draw_world(render::Renderer& renderer, const physics::World& world, float alpha) {
+void draw_world(render::Renderer& renderer, const physics::World& world, float alpha,
+                const DebugView& view) {
+    constexpr float dimming = 0.3F;
     renderer.draw_ground();
     draw_pit(renderer);
     for (std::size_t i = 0; i < world.bodies().size(); ++i) {
         const physics::RigidBody& body = world.bodies()[i];
         const math::Transform pose = math::interpolate(body.previous_pose, body.pose, alpha);
+        const Vec3 color = (view.islands ? island_color(world.islands()[i]) : body_color(i)) *
+                           (body.asleep ? dimming : 1.0F);
         if (const auto* sphere = std::get_if<physics::Sphere>(&body.shape)) {
-            renderer.draw_sphere(pose, sphere->radius, body_color(i));
+            renderer.draw_sphere(pose, sphere->radius, color);
         } else {
-            renderer.draw_box(pose, std::get<physics::Box>(body.shape).size, body_color(i));
+            renderer.draw_box(pose, std::get<physics::Box>(body.shape).size, color);
         }
     }
 }
