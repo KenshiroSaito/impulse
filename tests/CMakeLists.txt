@@ -15,6 +15,7 @@ add_executable(impulse_tests
   physics/contact_solver_test.cpp
   physics/fixed_timestep_test.cpp
   physics/physics_test_support.hpp
+  physics/raycast_test.cpp
   physics/rigid_body_test.cpp
   physics/rolling_stats_test.cpp
   physics/simulation_test.cpp

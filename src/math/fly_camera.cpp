@@ -38,4 +38,11 @@ Mat4 FlyCamera::view() const {
     return look_at(position_, position_ + forward(), world_up);
 }
 
+Vec3 FlyCamera::direction_through(float x, float y, float vertical_fov, float aspect_ratio) const {
+    const float half_height = std::tan(0.5F * vertical_fov); // of the picture, at distance 1
+    const Vec3 up = cross(right(), forward());
+    return normalize(forward() + right() * (x * half_height * aspect_ratio) +
+                     up * (y * half_height));
+}
+
 } // namespace impulse::math

@@ -52,6 +52,25 @@ TEST_CASE("FlyCamera moves relative to its view at a constant speed", "[math][ca
     CHECK(difference(length(camera.position() - start), 2.0F) <= 1e-5F);
 }
 
+TEST_CASE("FlyCamera finds the direction through a point of the picture", "[math][camera]") {
+    const FlyCamera camera({4, -1, 2}, 0.7F, -0.4F);
+    const Perspective lens{
+        .vertical_fov = 1.0F, .aspect_ratio = 1.6F, .near_distance = 0.1F, .far_distance = 100.0F};
+    const Mat4 view_projection = perspective_opengl(lens) * camera.view();
+    for (const float x : {-1.0F, 0.0F, 0.3F}) {
+        for (const float y : {-0.8F, 0.0F, 1.0F}) {
+            const Vec3 direction =
+                camera.direction_through(x, y, lens.vertical_fov, lens.aspect_ratio);
+            CHECK(difference(length(direction), 1.0F) <= 1e-6F);
+            // Drawing a point in that direction must lead back to the same place.
+            const Mat4 drawn =
+                view_projection * Mat4::translation(camera.position() + direction * 5.0F);
+            CHECK(difference(drawn(0, 3) / drawn(3, 3), x) <= 1e-5F);
+            CHECK(difference(drawn(1, 3) / drawn(3, 3), y) <= 1e-5F);
+        }
+    }
+}
+
 TEST_CASE("The FlyCamera view puts what is ahead on -Z", "[math][camera]") {
     const FlyCamera camera({4, -1, 2}, 0.7F, -0.4F);
     const Mat4 view = camera.view();

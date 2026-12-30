@@ -4,6 +4,7 @@ add_library(impulse_physics STATIC
   contact_solver.cpp contact_solver.hpp
   fixed_timestep.cpp fixed_timestep.hpp
   plane.hpp
+  raycast.cpp raycast.hpp
   rigid_body.cpp rigid_body.hpp
   rolling_stats.hpp
   simulation.cpp simulation.hpp

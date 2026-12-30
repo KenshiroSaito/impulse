@@ -25,6 +25,11 @@ public:
     [[nodiscard]] Vec3 right() const;
     [[nodiscard]] Mat4 view() const;
 
+    /// The unit direction from the camera through a point of the picture. The point is (-1, -1) at
+    /// the lower left corner and (1, 1) at the upper right one.
+    [[nodiscard]] Vec3 direction_through(float x, float y, float vertical_fov,
+                                         float aspect_ratio) const;
+
 private:
     Vec3 position_;
     float yaw_ = 0.0F;
