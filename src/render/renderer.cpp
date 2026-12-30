@@ -14,7 +14,6 @@ using math::Mat3;
 using math::Mat4;
 using math::Vec3;
 
-constexpr float vertical_fov = 1.05F; // 60 degrees
 constexpr float near_distance = 0.05F;
 constexpr float far_distance = 500.0F;
 constexpr float ground_size = 400.0F;

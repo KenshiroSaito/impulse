@@ -35,8 +35,12 @@ struct RigidBody {
     math::Vec3 angular_velocity;   // in world space, radians per second
     float inverse_mass = 0.0F;     // 0 for a static body
     math::Vec3 inverse_inertia;    // the diagonal in body space, 0 for a static body
+    bool asleep = false;           // at rest until something disturbs it
+    float still_seconds = 0.0F;    // how long it has hardly moved, while awake
 
     [[nodiscard]] bool is_static() const { return inverse_mass == 0.0F; }
+    /// Whether the body can move in the next step without being disturbed.
+    [[nodiscard]] bool is_active() const { return !is_static() && !asleep; }
 };
 
 RigidBody make_body(const BodyDef& def);

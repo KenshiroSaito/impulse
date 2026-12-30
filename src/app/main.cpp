@@ -1,6 +1,7 @@
 #include "app/build_info.hpp"
 #include "app/camera_controls.hpp"
 #include "app/panel.hpp"
+#include "app/pushing.hpp"
 #include "app/scene.hpp"
 #include "math/fly_camera.hpp"
 #include "physics/fixed_timestep.hpp"
@@ -130,6 +131,7 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     ImGui::NewFrame();
     app.controls.update(window, app.camera, static_cast<float>(frame_seconds));
     simulate(app, frame_seconds);
+    push_clicked_body(app.camera, app.simulation);
     app.panel.draw(window, gl,
                    {.step_milliseconds = app.step_milliseconds, .slowed = now < app.slowed_until},
                    app.simulation);
@@ -142,7 +144,7 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     if (width > 0 && height > 0) {
         const physics::World& world = app.simulation.world();
         app.renderer.begin_frame(width, height, app.camera);
-        draw_world(app.renderer, world, app.timestep.alpha());
+        draw_world(app.renderer, world, app.timestep.alpha(), app.panel.debug_view());
         draw_debug(app.renderer, world, app.timestep.alpha(), app.panel.debug_view());
         app.renderer.end_frame();
         IMPULSE_GL_CHECK(ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()));

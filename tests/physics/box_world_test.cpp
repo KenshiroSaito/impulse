@@ -17,6 +17,7 @@ using namespace impulse::physics;
 using Catch::Matchers::WithinAbs;
 using impulse::math::Quaternion;
 using impulse::math::Vec3;
+using impulse::test::disable_sleeping;
 using impulse::test::Random;
 using impulse::test::run;
 
@@ -50,8 +51,10 @@ float largest_drift(World& world, int steps) {
     return largest;
 }
 
+/// Without sleeping, which would hide small movements.
 World world_with(std::span<const BodyDef> bodies) {
     World world;
+    disable_sleeping(world);
     world.add_plane({});
     for (const BodyDef& body : bodies) {
         world.add_body(body);
@@ -111,6 +114,7 @@ TEST_CASE("A pyramid of 21 boxes stands", "[box_world][stacking]") {
 
 TEST_CASE("A pile of boxes comes to rest", "[box_world][stacking]") {
     World world;
+    disable_sleeping(world);
     impulse::test::add_pit(world, 2.0F);
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed): the test must be repeatable
     for (const BodyDef& body : shower(ShowerKind::boxes, 100, 2.0F, 0.1F, engine)) {
@@ -135,6 +139,7 @@ TEST_CASE("A tower keeps its impulses while it slides fast", "[box_world][stacki
         }
         World world = world_with(bodies);
         WorldSettings settings;
+        settings.sleeping = false;
         settings.friction = 0.0F;
         world.set_settings(settings);
         run(world, 30);
@@ -158,6 +163,7 @@ TEST_CASE("A tower keeps its impulses while it spins fast", "[box_world][stackin
     }
     World world = world_with(bodies);
     WorldSettings settings;
+    settings.sleeping = false;
     settings.friction = 0.0F;
     world.set_settings(settings);
     run(world, 60);
@@ -194,6 +200,7 @@ TEST_CASE("A tower survives a change of the time step", "[box_world][stacking]")
 TEST_CASE("A perfectly elastic box that lands flat keeps its height", "[box_world]") {
     World world;
     WorldSettings settings;
+    settings.sleeping = false;
     settings.restitution = 1.0F;
     world.set_settings(settings);
     world.add_plane({});
@@ -208,6 +215,7 @@ TEST_CASE("A perfectly elastic box that lands flat keeps its height", "[box_worl
 
 TEST_CASE("A box dropped flat comes to rest", "[box_world]") {
     World world;
+    disable_sleeping(world);
     world.add_plane({});
     world.add_body(box_at({0.0F, 2.0F, 0.0F}, {1.0F, 0.6F, 0.8F}));
     run(world, 300);
@@ -224,6 +232,7 @@ TEST_CASE("A tumbling box comes to rest on one of its faces", "[box_world]") {
     Random random(1);
     for (int i = 0; i < 50; ++i) {
         World world;
+        disable_sleeping(world);
         world.add_plane({});
         const Vec3 size{random.number(0.4F, 1.0F), random.number(0.4F, 1.0F),
                         random.number(0.4F, 1.0F)};
@@ -254,6 +263,7 @@ TEST_CASE("Friction holds a box on a slope up to the friction angle", "[box_worl
     const auto speed_after_one_second = [&](float friction) {
         World world;
         WorldSettings settings;
+        settings.sleeping = false;
         settings.friction = friction;
         world.set_settings(settings);
         world.add_plane(slope);
@@ -274,6 +284,7 @@ TEST_CASE("Colliding boxes conserve momentum and hardly ever gain energy", "[box
     for (int i = 0; i < 300; ++i) {
         World world;
         WorldSettings settings;
+        settings.sleeping = false;
         settings.gravity = {};
         settings.restitution = random.number(0.0F, 1.0F);
         world.set_settings(settings);
@@ -339,6 +350,7 @@ TEST_CASE("A fast box does not pass through another one", "[box_world]") {
     for (int phase = 0; phase < 50; ++phase) {
         World world;
         WorldSettings settings;
+        settings.sleeping = false;
         settings.gravity = {};
         settings.restitution = 0.0F;
         world.set_settings(settings);

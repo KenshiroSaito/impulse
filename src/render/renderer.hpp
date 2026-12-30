@@ -14,6 +14,8 @@ namespace impulse::render {
 /// a current OpenGL context for its whole lifetime.
 class Renderer {
 public:
+    static constexpr float vertical_fov = 1.05F; // 60 degrees
+
     Renderer();
 
     /// Clears the framebuffer and sets the view for the draw calls that follow. The size is in

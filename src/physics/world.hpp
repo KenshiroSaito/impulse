@@ -19,15 +19,28 @@ struct WorldSettings {
     float restitution = 0.5F; // 0 to 1
     float friction = 0.5F;    // at least 0
     float time_step = FixedTimestep::default_step;
+    bool sleeping = true; // whether bodies at rest are left out of the simulation
 };
 
 /// All bodies and planes, and the rules that move them. A copy behaves exactly like the original.
+///
+/// Bodies that touch form an island. When all bodies of an island have hardly moved for a while,
+/// the island falls asleep: its bodies stay exactly where they are and cost almost no time. It
+/// wakes up as a whole when an active body touches it, when an impulse is applied to one of its
+/// bodies, or when the settings, planes or static bodies change.
 class World {
 public:
+    /// The largest speed of any point of a body that counts as still. In m/s.
+    static constexpr float still_speed = 0.05F;
+    /// How long all bodies of an island must be still before it falls asleep. In seconds.
+    static constexpr float sleep_delay = 0.5F;
+
     BodyId add_body(const BodyDef& def);
     void add_plane(const Plane& plane);
     void clear_bodies();
     void set_settings(const WorldSettings& settings);
+    /// Pushes a body at a point in world space. The impulse is in N s. Static bodies do not react.
+    void apply_impulse(BodyId body, const math::Vec3& impulse, const math::Vec3& point);
 
     /// Advances the simulation by one time step.
     void step();
@@ -36,20 +49,37 @@ public:
     [[nodiscard]] std::span<const Plane> planes() const { return planes_; }
     [[nodiscard]] const WorldSettings& settings() const { return settings_; }
 
-    /// The contacts of the last step, found before the bodies moved.
+    /// The contacts of the last step, found before the bodies moved. Includes those of sleeping
+    /// bodies.
     [[nodiscard]] std::span<const Contact> contacts() const { return contacts_; }
 
+    /// The smallest ID in the island of each body, as of the last step.
+    [[nodiscard]] std::span<const BodyId> islands() const { return islands_; }
+
 private:
+    struct Island {
+        bool active = false; // whether any body is awake
+        bool still = true;   // whether all bodies have been awake and still for long enough
+    };
+
+    void wake_all();
     void find_contacts();
     void add_contacts(Contact contact, const Manifold& manifold);
     /// Starts from the impulses of the last step, so that the solver converges over several steps.
     void keep_impulses();
+    /// Lets islands fall asleep or wake up as a whole.
+    void update_sleep();
+    void solve_contacts();
+    void move_bodies();
 
     std::vector<RigidBody> bodies_;
     std::vector<Plane> planes_;
     WorldSettings settings_;
     std::vector<Contact> contacts_;
-    std::vector<Contact> last_contacts_; // of the step before
+    std::vector<Contact> last_contacts_;   // of the step before
+    std::vector<Contact> active_contacts_; // those of bodies that are awake
+    std::vector<BodyId> islands_;
+    std::vector<Island> island_states_; // at the index of the smallest ID in the island
     ContactSolver solver_;
 };
 

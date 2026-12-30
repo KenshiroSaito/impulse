@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M2b (stacking) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand. M2c (sleeping) comes next.
+**M2 (box collisions) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. M3 (scale and performance) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -27,15 +27,15 @@ The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorS
 
 ### Using the app
 
-Hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster.
+Hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster. Click a body with the left mouse button to push it away from you. Sleeping bodies are darker.
 
 The panel has these parts:
 
 - **Pause, Step, Reset**: Step advances a paused simulation by one time step. Reset brings back the first scene and keeps the parameters.
 - **Tower, Pyramid**: replace all bodies with 10 or 21 stacked boxes.
 - **Spawn**: adds one sphere or box with the given size, mass, position and velocity, or a shower of random ones.
-- **Parameters**: gravity, restitution, friction and the time step.
-- **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan) and velocities (pink).
+- **Parameters**: gravity, restitution, friction, the time step and whether bodies can sleep.
+- **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan), velocities (pink) and islands (bodies that touch have the same color, see [Sleeping](#sleeping)).
 
 Ctrl-click a slider to type a value.
 
@@ -56,9 +56,10 @@ Each time step does the following:
 
 1. Apply the actions that the user queued.
 2. Find the contacts between all bodies and planes.
-3. Add gravity to the velocities.
-4. Solve the contacts: change the velocities so that bodies stop moving into each other.
-5. Move the bodies with the new velocities.
+3. Let groups of touching bodies fall asleep or wake up. Sleeping bodies skip the other steps.
+4. Add gravity to the velocities.
+5. Solve the contacts: change the velocities so that bodies stop moving into each other.
+6. Move the bodies with the new velocities.
 
 ### The collision impulse
 
@@ -88,11 +89,14 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 
 ## Known limitations
 
-- Towers of ten boxes smaller than 0.25 m fall over at 60 steps per second, and so does a stack of five when the top box is 100 times heavier than the others. With 120 steps per second, ten boxes of 0.1 m stand.
+- Towers of ten boxes smaller than 0.25 m are not stable at 60 steps per second. They fall asleep before they tilt, but fall over when something keeps them awake. With 120 steps per second, ten boxes of 0.1 m stand without sleeping. A stack of five usually falls over when the top box is 100 times heavier than the others.
+- A tall tower that is made to sway by a strong push settles slowly at 60 steps per second and can still fall over much later. With 120 steps per second the sway dies down.
 - Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 1,500 bodies. M3 adds a broad phase.
 - There is no continuous collision detection. The panel limits the speed of new bodies so that they cannot pass through others, but a grazing contact can be missed, and bodies can get faster later.
 - A collision of boxes can add a little energy, in less than 0.1 % of the steps with contact. Restitution together with friction, or at several points at once, does not guarantee a loss, and a position correction can turn a body without changing its spin.
-- There is no rolling resistance, so a sphere on a level floor keeps rolling, and piles with spheres can take long to come to rest. The gyroscopic term is ignored.
+- There is no rolling resistance, and nothing slows a body that turns about the line through its contact points, such as a sphere that spins in place. One such body keeps everything that it touches awake, so piles with spheres often do not fall asleep. Piles of boxes do.
+- A body that moves more slowly than 5 cm/s for half a second stops when it falls asleep, even without gravity.
+- The gyroscopic term is ignored.
 - Results are identical only for the same build on the same platform.
 
 ## Design notes
@@ -154,6 +158,15 @@ Ten iterations cannot carry the weight of a tower from the top to the ground. Fi
 - **The first of the four points kept is a corner of the overlap.** Two equal boxes that are turned slightly also cross in the middle of their edges, and starting from such a point lost a corner.
 
 Splitting each step into ten substeps was tried as well. It held taller towers than plain warm starting, but let ten boxes move by 1 cm to 4 cm, so it was not needed once the measures above were in place.
+
+### Sleeping
+
+- **Bodies that touch form an island, and islands sleep as a whole.** They are found again in every step from the contacts (union-find). Planes and static bodies do not connect islands, or everything on the ground would be one.
+- **An island falls asleep when no point of its bodies has moved faster than 5 cm/s for half a second.** The limit covers rotation and position correction too. Piles of boxes fall asleep about equally fast with limits from 1 cm/s to 10 cm/s; spheres need a higher one.
+- **Islands fall asleep between finding the contacts and moving the bodies.** The contacts and impulses that are kept then fit the poses exactly, so a tower that wakes up goes on standing.
+- **A sleeping island wakes up when an active body touches it or when one of its bodies is pushed.** Changing a parameter wakes everything, because it can affect every body, and so does adding a plane or a static body.
+- **Contacts between sleeping bodies are kept instead of found again.** When everything sleeps, a step does nothing at all.
+- **Clicking a body pushes it** with an impulse along the line of sight, at the point that was clicked. The impulse gives a free body 2 m/s. It is a recorded command like all other actions.
 
 ## License
 
