@@ -3,6 +3,7 @@ add_library(impulse_physics STATIC
   collision.cpp collision.hpp
   contact_solver.cpp contact_solver.hpp
   fixed_timestep.cpp fixed_timestep.hpp
+  islands.cpp islands.hpp
   plane.hpp
   raycast.cpp raycast.hpp
   rigid_body.cpp rigid_body.hpp

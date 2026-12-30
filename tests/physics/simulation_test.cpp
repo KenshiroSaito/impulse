@@ -71,7 +71,9 @@ TEST_CASE("Replaying recorded commands gives exactly the same state", "[determin
     run_steps(50);
     simulation.queue(AddBody{sphere_above_pit(4.0F)});
     simulation.queue(AddBody{sphere_above_pit(5.0F)});
-    run_steps(40);
+    run_steps(20);
+    simulation.queue(Push{.body = 3, .impulse = {50.0F, 100.0F, 0.0F}, .point = {}});
+    run_steps(20);
     simulation.queue(ChangeSettings{{.gravity = {1.0F, -5.0F, 0.0F},
                                      .restitution = 0.8F,
                                      .friction = 0.2F,
@@ -84,7 +86,7 @@ TEST_CASE("Replaying recorded commands gives exactly the same state", "[determin
     simulation.queue(AddBody{sphere_above_pit(1.0F)});
     run_steps(50);
 
-    REQUIRE(simulation.recording().size() == 7);
+    REQUIRE(simulation.recording().size() == 8);
     const World replayed = replay(initial, simulation.recording(), simulation.step_count());
     CHECK(state_hash(replayed) == state_hash(simulation.world()));
 
@@ -142,6 +144,7 @@ TEST_CASE("Clear removes the bodies and keeps the planes and settings", "[simula
     simulation.apply_commands();
     CHECK(simulation.world().bodies().empty());
     CHECK(simulation.world().contacts().empty());
+    CHECK(simulation.world().islands().empty());
     CHECK(simulation.world().planes().size() == 5);
     CHECK(simulation.world().settings().gravity == impulse::math::Vec3{});
 }

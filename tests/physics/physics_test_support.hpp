@@ -88,6 +88,13 @@ inline physics::World sphere_pit(int count, std::uint32_t seed) {
     return world;
 }
 
+/// Keeps bodies at rest awake, to test how still the solver holds them.
+inline void disable_sleeping(physics::World& world) {
+    physics::WorldSettings settings = world.settings();
+    settings.sleeping = false;
+    world.set_settings(settings);
+}
+
 inline void run(physics::World& world, int steps) {
     for (int i = 0; i < steps; ++i) {
         world.step();

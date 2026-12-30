@@ -12,6 +12,7 @@ using Catch::Matchers::WithinAbs;
 using Catch::Matchers::WithinRel;
 using impulse::math::Transform;
 using impulse::math::Vec3;
+using impulse::test::disable_sleeping;
 using impulse::test::Random;
 using impulse::test::run;
 using impulse::test::totals;
@@ -32,7 +33,8 @@ WorldSettings settings(const Vec3& gravity, float restitution, float friction,
     return {.gravity = gravity,
             .restitution = restitution,
             .friction = friction,
-            .time_step = time_step};
+            .time_step = time_step,
+            .sleeping = false};
 }
 
 constexpr Vec3 earth{0.0F, -9.81F, 0.0F};
@@ -82,6 +84,7 @@ TEST_CASE("A static body is not moved by gravity or impacts", "[world]") {
 
 TEST_CASE("A sphere at rest on the ground stays there", "[world]") {
     World world;
+    disable_sleeping(world);
     world.add_plane({});
     world.add_body(sphere_at({0.0F, 0.5F, 0.0F}));
     for (int i = 0; i < 600; ++i) {
@@ -93,6 +96,7 @@ TEST_CASE("A sphere at rest on the ground stays there", "[world]") {
 
 TEST_CASE("A dropped sphere comes to rest", "[world]") {
     World world;
+    disable_sleeping(world);
     world.add_plane({});
     world.add_body(sphere_at({0.0F, 3.0F, 0.0F}));
     run(world, 300);

@@ -16,13 +16,19 @@ struct AddBody {
 struct ChangeSettings {
     WorldSettings settings;
 };
+/// Applies an impulse at a point in world space.
+struct Push {
+    BodyId body = 0;
+    math::Vec3 impulse; // N s
+    math::Vec3 point;
+};
 /// Removes all bodies and keeps the planes and settings.
 struct Clear {};
 /// Goes back to the bodies and planes at the start and keeps the settings.
 struct Reset {};
 
 /// Something that a user does to the simulation.
-using Command = std::variant<AddBody, ChangeSettings, Clear, Reset>;
+using Command = std::variant<AddBody, ChangeSettings, Push, Clear, Reset>;
 
 struct RecordedCommand {
     std::uint64_t step = 0; // how many steps had run before the command took effect

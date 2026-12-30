@@ -31,6 +31,8 @@ void Simulation::apply(const Command& command) {
         world_.add_body(add->body);
     } else if (const auto* change = std::get_if<ChangeSettings>(&command)) {
         world_.set_settings(change->settings);
+    } else if (const auto* push = std::get_if<Push>(&command)) {
+        world_.apply_impulse(push->body, push->impulse, push->point);
     } else if (std::holds_alternative<Clear>(command)) {
         world_.clear_bodies();
     } else {
