@@ -4,10 +4,10 @@
 
 in vec3 world_position;
 in vec3 world_normal;
+in vec3 base_color;
 
 uniform vec3 camera_position;
 uniform vec3 to_light; // unit length
-uniform vec3 base_color;
 uniform vec3 sky_color;
 uniform bool is_ground;
 

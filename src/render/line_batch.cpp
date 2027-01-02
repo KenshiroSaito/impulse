@@ -15,8 +15,8 @@ LineBatch::LineBatch()
     IMPULSE_GL_CHECK(glGenBuffers(1, &vertex_buffer_));
     IMPULSE_GL_CHECK(glBindVertexArray(vertex_array_));
     IMPULSE_GL_CHECK(glBindBuffer(GL_ARRAY_BUFFER, vertex_buffer_));
-    enable_vec3_attribute(0, sizeof(Vertex), offsetof(Vertex, position));
-    enable_vec3_attribute(1, sizeof(Vertex), offsetof(Vertex, color));
+    enable_attribute(0, 3, sizeof(Vertex), offsetof(Vertex, position));
+    enable_attribute(1, 3, sizeof(Vertex), offsetof(Vertex, color));
     IMPULSE_GL_CHECK(glBindVertexArray(0));
 }
 

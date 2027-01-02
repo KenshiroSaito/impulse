@@ -1,6 +1,5 @@
 #pragma once
 
-#include "math/mat3.hpp"
 #include "math/mat4.hpp"
 #include "math/vec3.hpp"
 
@@ -31,7 +30,6 @@ private:
 // These set a uniform of the shader in use.
 void set_uniform(GLint location, bool value);
 void set_uniform(GLint location, const math::Vec3& value);
-void set_uniform(GLint location, const math::Mat3& value);
 void set_uniform(GLint location, const math::Mat4& value);
 
 } // namespace impulse::render
