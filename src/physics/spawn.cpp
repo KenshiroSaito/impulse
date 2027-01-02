@@ -64,6 +64,14 @@ BodyDef random_body(ShowerKind kind, std::mt19937& engine) {
 
 } // namespace
 
+void add_pit(World& world, float half_width) {
+    world.add_plane({.normal = {0.0F, 1.0F, 0.0F}, .offset = 0.0F});
+    world.add_plane({.normal = {1.0F, 0.0F, 0.0F}, .offset = -half_width});
+    world.add_plane({.normal = {-1.0F, 0.0F, 0.0F}, .offset = -half_width});
+    world.add_plane({.normal = {0.0F, 0.0F, 1.0F}, .offset = -half_width});
+    world.add_plane({.normal = {0.0F, 0.0F, -1.0F}, .offset = -half_width});
+}
+
 std::vector<BodyDef> shower(ShowerKind kind, int count, float half_width, float bottom,
                             std::mt19937& engine) {
     assert(half_width >= 1.0F);

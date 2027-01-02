@@ -294,7 +294,7 @@ TEST_CASE("Spheres stay inside a pit", "[world]") {
 
 TEST_CASE("Contacts with planes name the plane", "[world]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     world.add_body(sphere_at({1.5F, 0.5F, -1.5F})); // in a corner
     world.step();
     REQUIRE(world.contacts().size() == 3);

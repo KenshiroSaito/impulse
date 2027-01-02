@@ -74,11 +74,7 @@ void draw_cross(render::Renderer& renderer, const Vec3& position, const Vec3& co
 
 physics::World make_scene() {
     physics::World world;
-    world.add_plane({.normal = {0.0F, 1.0F, 0.0F}, .offset = 0.0F});
-    world.add_plane({.normal = {1.0F, 0.0F, 0.0F}, .offset = -pit_half_width});
-    world.add_plane({.normal = {-1.0F, 0.0F, 0.0F}, .offset = -pit_half_width});
-    world.add_plane({.normal = {0.0F, 0.0F, 1.0F}, .offset = -pit_half_width});
-    world.add_plane({.normal = {0.0F, 0.0F, -1.0F}, .offset = -pit_half_width});
+    physics::add_pit(world, pit_half_width);
 
     // The scene must be the same in every run.
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../math/math_test_support.hpp"
+#include "physics/spawn.hpp"
 #include "physics/world.hpp"
 
 #include <span>
@@ -59,19 +60,10 @@ inline Totals totals(std::span<const physics::RigidBody> bodies) {
     return result;
 }
 
-/// A square pit around the origin.
-inline void add_pit(physics::World& world, float half_width) {
-    world.add_plane({.normal = {0.0F, 1.0F, 0.0F}, .offset = 0.0F});
-    world.add_plane({.normal = {1.0F, 0.0F, 0.0F}, .offset = -half_width});
-    world.add_plane({.normal = {-1.0F, 0.0F, 0.0F}, .offset = -half_width});
-    world.add_plane({.normal = {0.0F, 0.0F, 1.0F}, .offset = -half_width});
-    world.add_plane({.normal = {0.0F, 0.0F, -1.0F}, .offset = -half_width});
-}
-
 /// Random spheres that do not overlap, in layers of 4 x 4 above a pit with a half width of 2 m.
 inline physics::World sphere_pit(int count, std::uint32_t seed) {
     physics::World world;
-    add_pit(world, 2.0F);
+    physics::add_pit(world, 2.0F);
     Random random(seed);
     for (int i = 0; i < count; ++i) {
         const float radius = random.number(0.2F, 0.45F);

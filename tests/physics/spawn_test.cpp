@@ -88,7 +88,7 @@ TEST_CASE("highest_point is the top of the highest sphere", "[spawn]") {
 
 TEST_CASE("free_position keeps a place that is free", "[spawn]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     world.add_body(sphere_at({0.0F, 1.0F, 0.0F}, 0.5F));
     const Vec3 wanted{1.2F, 1.0F, 0.0F};
     CHECK(free_position(world, wanted, 0.5F) == wanted);
@@ -96,7 +96,7 @@ TEST_CASE("free_position keeps a place that is free", "[spawn]") {
 
 TEST_CASE("free_position moves out of planes and above spheres", "[spawn]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     // A tower without room for another sphere between the two.
     world.add_body(sphere_at({1.5F, 2.0F, 0.0F}, 0.5F));
     world.add_body(sphere_at({1.5F, 0.5F, 0.0F}, 0.5F));
@@ -113,7 +113,7 @@ TEST_CASE("free_position moves out of planes and above spheres", "[spawn]") {
 
 TEST_CASE("Spheres spawned at the same place never overlap", "[spawn]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     impulse::test::Random random(1);
     for (int i = 0; i < 50; ++i) {
         const float radius = random.number(0.1F, 1.0F);

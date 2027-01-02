@@ -317,7 +317,7 @@ TEST_CASE("New planes and static bodies wake everything", "[sleeping]") {
 
 TEST_CASE("Kept contacts are the same as new ones", "[sleeping][determinism]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed): the test must be repeatable
     const std::vector<BodyDef> bodies = shower(ShowerKind::mixed, 60, 2.0F, 0.1F, engine);
     int mixed_steps = 0;
