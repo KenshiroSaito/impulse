@@ -1,5 +1,6 @@
 #pragma once
 
+#include "math/aabb.hpp"
 #include "math/mat3.hpp"
 #include "math/transform.hpp"
 #include "math/vec3.hpp"
@@ -47,6 +48,9 @@ RigidBody make_body(const BodyDef& def);
 
 /// The radius of the smallest sphere around the centre that contains the shape.
 float bounding_radius(const Shape& shape);
+
+/// The smallest box along the axes of the world that contains the shape.
+math::Aabb bounding_box(const Shape& shape, const math::Transform& pose);
 
 /// The radius of the largest sphere around the centre that fits into the shape.
 float inner_radius(const Shape& shape);

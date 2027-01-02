@@ -223,3 +223,42 @@ Machine and tools: as for M0. `impulse_bench` from a release build, mean of step
 A second run gave 2.56 ms, 26.96 ms and 4.86 ms, so differences below 3 % mean nothing. The slowest step is not listed here because other programs disturb it: it was 26.7 ms in one run with 5,000 spheres and 80 ms in the other.
 
 Splitting the step into separate phases did not change any result: 36 random scenes with 80 and 300 bodies, pushes and sleeping gave the same poses, velocities and contacts as before in each of 900 steps.
+
+## 2027-01-01: M3b broad phase
+
+Machine and tools: as for M0. `impulse_bench` from a release build, mean of steps 481 to 600, with the tree:
+
+| Scenario | Contact points | Step | Broad phase | Narrow phase | Solver | Integration |
+|---|---|---|---|---|---|---|
+| 1,000 spheres | 2,657 | 1.84 ms | 0.01 ms | 0.07 ms | 1.75 ms | 0.01 ms |
+| 5,000 spheres | 13,633 | 9.63 ms | 0.10 ms | 0.40 ms | 9.09 ms | 0.05 ms |
+| 1,000 boxes | 5,425 | 4.21 ms | 0.04 ms | 0.86 ms | 3.29 ms | 0.01 ms |
+
+A second run gave 1.83 ms, 9.61 ms and 4.20 ms. The hashes of the final states are the same as in M3a. The 36 random scenes of M3a also gave the same poses, velocities and contacts as before in each of 900 steps.
+
+The margin was chosen from the time of the broad phase while the bodies fall (steps 1 to 120), when most of them leave their boxes in every step, and after they have piled up (steps 481 to 600). These runs also compared the spheres around the bodies, which was removed afterwards because it saved only about 1 % of a step.
+
+| Margin | 5,000 spheres, falling | 5,000 spheres, piled up | 1,000 boxes, falling | 1,000 boxes, piled up |
+|---|---|---|---|---|
+| 0.01 m | 3.57 ms | 0.17 ms | 0.53 ms | 0.05 ms |
+| 0.02 m | 3.34 ms | 0.14 ms | 0.50 ms | 0.05 ms |
+| 0.05 m | 3.00 ms | 0.13 ms | 0.43 ms | 0.06 ms |
+| 0.1 m | 3.03 ms | 0.20 ms | 0.38 ms | 0.08 ms |
+| 0.2 m | 3.71 ms | 0.43 ms | 0.45 ms | 0.15 ms |
+
+Rotations make no difference in these scenes, but they do when boxes are added in order. 5,000 boxes of 1 m, 1.1 m apart:
+
+| Order | Rotations | Levels | Adding all | One search per box |
+|---|---|---|---|---|
+| in a row | yes | 15 | 3.3 ms | 1.4 ms |
+| in a row | no | 3,997 | 226 ms | 65 ms |
+| random places | yes | 17 | 1.9 ms | 3.6 ms |
+| random places | no | 37 | 1.8 ms | 4.2 ms |
+
+The limit of the app was raised from 1,500 to 2,000 bodies. Whole frames of the app with boxes in the pit, sleeping disabled and no vertical synchronisation, mean of 200 frames in a window of 2560 x 1440 pixels:
+
+| Boxes | Frame | Step |
+|---|---|---|
+| 1,500 | 8.4 ms | 7.0 ms |
+| 2,000 | 12.4 ms | 10.3 ms |
+| 2,500 | 16.7 ms | 14.0 ms |

@@ -30,6 +30,38 @@ TEST_CASE("make_body inverts mass and inertia", "[rigid_body]") {
     CHECK(difference(body.inverse_inertia, Vec3{1.0F / 13.0F, 0.1F, 0.2F}) <= 1e-6F);
 }
 
+TEST_CASE("The bounding box of a sphere ignores its orientation", "[rigid_body]") {
+    Random random(1);
+    const Transform pose{.position = {1.0F, 2.0F, 3.0F}, .orientation = random.rotation()};
+    const impulse::math::Aabb box = bounding_box(Sphere{.radius = 0.5F}, pose);
+    CHECK(box.min == Vec3{0.5F, 1.5F, 2.5F});
+    CHECK(box.max == Vec3{1.5F, 2.5F, 3.5F});
+}
+
+TEST_CASE("The bounding box of a box is the smallest one around its corners", "[rigid_body]") {
+    Random random(1);
+    for (int i = 0; i < impulse::test::random_cases; ++i) {
+        const Box shape{.size = {random.number(0.1F, 2.0F), random.number(0.1F, 2.0F),
+                                 random.number(0.1F, 2.0F)}};
+        const Transform pose{.position = random.vector(5.0F), .orientation = random.rotation()};
+        impulse::math::Aabb corners{.min = {INFINITY, INFINITY, INFINITY},
+                                    .max = {-INFINITY, -INFINITY, -INFINITY}};
+        for (const float x : {-0.5F, 0.5F}) {
+            for (const float y : {-0.5F, 0.5F}) {
+                for (const float z : {-0.5F, 0.5F}) {
+                    const Vec3 corner{x * shape.size.x, y * shape.size.y, z * shape.size.z};
+                    const Vec3 point =
+                        pose.position + impulse::math::rotate(pose.orientation, corner);
+                    corners = merge(corners, {.min = point, .max = point});
+                }
+            }
+        }
+        const impulse::math::Aabb box = bounding_box(shape, pose);
+        REQUIRE(difference(box.min, corners.min) <= 2e-6F);
+        REQUIRE(difference(box.max, corners.max) <= 2e-6F);
+    }
+}
+
 TEST_CASE("A body with mass 0 is static", "[rigid_body]") {
     const RigidBody body = make_body({.shape = Sphere{}, .mass = 0.0F});
     CHECK(body.is_static());

@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M3a (profiling and benchmarks) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. The phases of a step are timed. M3b (broad phase) comes next.
+**M3 (scale and performance) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. A tree finds the bodies that are close to each other, so a step with 5,000 spheres takes less than 10 ms. M4 (rendering) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -52,11 +52,11 @@ Random bodies fall into a pit for ten seconds. The table gives the mean time per
 
 | Scenario | Contact points | Step | Broad phase | Narrow phase | Solver | Integration |
 |---|---|---|---|---|---|---|
-| 1,000 spheres | 2,657 | 2.56 ms | 0.69 ms | 0.06 ms | 1.81 ms | 0.01 ms |
-| 5,000 spheres | 13,633 | 26.41 ms | 16.68 ms | 0.30 ms | 9.39 ms | 0.04 ms |
-| 1,000 boxes | 5,425 | 4.90 ms | 0.77 ms | 0.84 ms | 3.28 ms | 0.01 ms |
+| 1,000 spheres | 2,657 | 1.84 ms | 0.01 ms | 0.07 ms | 1.75 ms | 0.01 ms |
+| 5,000 spheres | 13,633 | 9.63 ms | 0.10 ms | 0.40 ms | 9.09 ms | 0.05 ms |
+| 1,000 boxes | 5,425 | 4.21 ms | 0.04 ms | 0.86 ms | 3.29 ms | 0.01 ms |
 
-Apple M3, macOS 27.2.1, Apple Clang 21, release build, one thread, 2027-01-01. Every pair of bodies is still compared in the broad phase.
+Apple M3, macOS 27.2.1, Apple Clang 21, release build, one thread, 2027-01-01. Before the tree was added, every pair of bodies was compared. The broad phase then took 0.69 ms, 16.68 ms and 0.77 ms, and a step with 5,000 spheres 26.41 ms.
 
 ## How it works
 
@@ -109,7 +109,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 
 - Towers of ten boxes smaller than 0.25 m are not stable at 60 steps per second. They fall asleep before they tilt, but fall over when something keeps them awake. With 120 steps per second, ten boxes of 0.1 m stand without sleeping. A stack of five usually falls over when the top box is 100 times heavier than the others.
 - A tall tower that is made to sway by a strong push settles slowly at 60 steps per second and can still fall over much later. With 120 steps per second the sway dies down.
-- Every pair of bodies is compared, so the time per step grows with the square of their number. The app stops at 1,500 bodies. M3 adds a broad phase.
+- The solver takes most of the time and runs on one thread. The app stops at 2,000 bodies, because a pile of more boxes cannot be simulated and drawn in real time.
 - There is no continuous collision detection. The panel limits the speed of new bodies so that they cannot pass through others, but a grazing contact can be missed, and bodies can get faster later.
 - A collision of boxes can add a little energy, in less than 0.1 % of the steps with contact. Restitution together with friction, or at several points at once, does not guarantee a loss, and a position correction can turn a body without changing its spin.
 - There is no rolling resistance, and nothing slows a body that turns about the line through its contact points, such as a sphere that spins in place. One such body keeps everything that it touches awake, so piles with spheres often do not fall asleep. Piles of boxes do.
@@ -152,7 +152,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **Contacts are solved in 10 iterations with accumulated impulses.** Only the total impulse of a contact must push, so later iterations can correct earlier ones. Without warm starting (see [Stacking](#stacking)) this left a residual speed of about 0.1 m/s in a pile of 500 spheres.
 - **Friction uses two directions with one shared limit**, μ times the normal impulse, so it is equally strong in every direction.
 - **Restitution and friction are set for the whole world**, which avoids rules for combining the values of two bodies.
-- **Planes are not bodies.** They are infinite, so they cannot go into the broad phase that M3 adds.
+- **Planes are not bodies.** They are infinite, so they have no bounding box that could go into the tree of the broad phase.
 - **User actions are commands** that take effect between two steps and are recorded. Replaying them gives a bitwise-identical state. They are applied while the simulation is paused too, so that the result is visible at once.
 - **New bodies never overlap others.** If the place is taken, the body starts above it.
 - **The speed of a new body is limited** to the inner radius of the smallest body per time step, the range in which it cannot pass through a resting one.
@@ -163,7 +163,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **Faces are preferred to edges, and the first box to the second**, unless the other direction is better by more than 1 mm. For boxes at rest several directions are almost equally good. Without a fixed preference the choice could change in every step, and all contact points with it.
 - **When a face touches, the nearest face of the other box is clipped to its outline** (Sutherland–Hodgman). At most four points are kept: the deepest one and those that span the largest area.
 - **Each point has a feature number** that says which two edges it lies on. It stays the same while the boxes move a little, so a contact can be recognised in the next step.
-- **Pairs are first compared by the spheres around them**, which is much cheaper than testing 15 directions.
+- **Pairs are first compared by their bounding boxes** (see [Broad phase](#broad-phase)), which is much cheaper than testing 15 directions.
 
 ### Stacking
 
@@ -185,6 +185,14 @@ Splitting each step into ten substeps was tried as well. It held taller towers t
 - **A sleeping island wakes up when an active body touches it or when one of its bodies is pushed.** Changing a parameter wakes everything, because it can affect every body, and so does adding a plane or a static body.
 - **Contacts between sleeping bodies are kept instead of found again.** When everything sleeps, a step does nothing at all.
 - **Clicking a body pushes it** with an impulse along the line of sight, at the point that was clicked. The impulse gives a free body 2 m/s. It is a recorded command like all other actions.
+
+### Broad phase
+
+- **The bounding boxes of all bodies are the leaves of a tree** in which every node encloses its two children. A search skips everything below a box that it does not overlap. A grid would need one cell size for bodies whose sizes differ by a factor of 20.
+- **The boxes in the tree are 5 cm larger on each side** than the bodies. A body at rest stays inside its box, so the tree and the list of neighbours only change for bodies that have moved further. Smaller margins make falling bodies slower to update, and larger ones give more neighbours to check.
+- **The pairs are exactly those that comparing all bounding boxes would give.** The larger boxes only preselect, and comparing numbers has no rounding errors, so no pair is lost. Pairs are sorted by the IDs of their bodies. The shape of the tree therefore never affects the simulation, and all results are the same as before the tree was added.
+- **A new box goes where the surfaces of the nodes grow the least.** On the way back up, a child changes places with a grandchild from the other side if that makes a box smaller. Without these rotations, 5,000 boxes that are added in a row make a tree with 3,997 levels instead of 15.
+- **The simulation still uses one thread.** After this change the solver takes most of each step, and solving contacts in parallel would change the results or need a fixed order of its own. A step with 5,000 spheres fits into 1/60 s without it.
 
 ### Profiling
 
