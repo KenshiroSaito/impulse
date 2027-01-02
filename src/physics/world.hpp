@@ -1,6 +1,7 @@
 #pragma once
 
 #include "math/vec3.hpp"
+#include "physics/broad_phase.hpp"
 #include "physics/collision.hpp"
 #include "physics/contact_solver.hpp"
 #include "physics/fixed_timestep.hpp"
@@ -66,16 +67,9 @@ private:
         bool still = true;   // whether all bodies have been awake and still for long enough
     };
 
-    struct BodyPair {
-        BodyId a; // smaller than b
-        BodyId b;
-    };
-
     void wake_all();
-    /// Finds the bodies that may touch, in the order of their IDs. At least one body of each pair
-    /// is active.
-    void find_pairs();
-    void find_contacts();
+    /// Collides the bodies of these pairs, and active bodies with the planes.
+    void find_contacts(std::span<const BodyPair> pairs);
     void add_contacts(Contact contact, const Manifold& manifold);
     /// Starts from the impulses of the last step, so that the solver converges over several steps.
     void keep_impulses();
@@ -87,7 +81,7 @@ private:
     std::vector<RigidBody> bodies_;
     std::vector<Plane> planes_;
     WorldSettings settings_;
-    std::vector<BodyPair> pairs_;
+    BroadPhase broad_phase_;
     std::vector<Contact> contacts_;
     std::vector<Contact> last_contacts_;   // of the step before
     std::vector<Contact> active_contacts_; // those of bodies that are awake

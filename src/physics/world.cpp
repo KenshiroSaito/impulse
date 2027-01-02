@@ -32,6 +32,7 @@ void World::add_plane(const Plane& plane) {
 void World::clear_bodies() {
     bodies_.clear();
     islands_.clear();
+    broad_phase_.clear();
     contacts_.clear(); // their impulses belong to the bodies that are gone
 }
 
@@ -80,14 +81,15 @@ void World::step() {
     if (std::ranges::none_of(bodies_, &RigidBody::is_active)) {
         return;
     }
+    std::span<const BodyPair> pairs;
     {
         const ScopedTimer timer(step_times_.broad_phase);
-        find_pairs();
+        pairs = broad_phase_.find_pairs(bodies_);
     }
     {
         const ScopedTimer timer(step_times_.narrow_phase);
         std::swap(contacts_, last_contacts_);
-        find_contacts();
+        find_contacts(pairs);
         keep_impulses();
     }
     {
@@ -100,25 +102,6 @@ void World::step() {
     move_bodies();
 }
 
-void World::find_pairs() {
-    // Compares the spheres around all bodies. M3b replaces this with a tree.
-    pairs_.clear();
-    const auto count = static_cast<BodyId>(bodies_.size());
-    for (BodyId a = 0; a < count; ++a) {
-        const RigidBody& body_a = bodies_[a];
-        const float radius_a = bounding_radius(body_a.shape);
-        for (BodyId b = a + 1; b < count; ++b) {
-            const RigidBody& body_b = bodies_[b];
-            const float reach = radius_a + bounding_radius(body_b.shape);
-            if ((body_a.is_active() || body_b.is_active()) &&
-                math::length_squared(body_a.pose.position - body_b.pose.position) <=
-                    reach * reach) {
-                pairs_.push_back({.a = a, .b = b});
-            }
-        }
-    }
-}
-
 namespace {
 
 /// Contacts are in the order of this key: each body meets the planes before the other bodies.
@@ -128,7 +111,7 @@ std::tuple<BodyId, bool, std::uint32_t, BodyId> order(const Contact& contact) {
 
 } // namespace
 
-void World::find_contacts() {
+void World::find_contacts(std::span<const BodyPair> pairs) {
     contacts_.clear();
     const auto can_move = [&](BodyId body) { return body != no_body && bodies_[body].is_active(); };
     // Bodies that do not move keep their contacts. Both these and the new ones come in order, so
@@ -141,7 +124,7 @@ void World::find_contacts() {
             }
         }
     };
-    auto pair = pairs_.cbegin();
+    auto pair = pairs.begin();
     for (BodyId a = 0; a < bodies_.size(); ++a) {
         const RigidBody& body_a = bodies_[a];
         if (body_a.is_active()) {
@@ -151,7 +134,7 @@ void World::find_contacts() {
                 add_contacts(contact, collide(body_a.shape, body_a.pose, planes_[plane]));
             }
         }
-        for (; pair != pairs_.cend() && pair->a == a; ++pair) {
+        for (; pair != pairs.end() && pair->a == a; ++pair) {
             const RigidBody& body_b = bodies_[pair->b];
             const Contact contact{.body_a = a, .body_b = pair->b, .plane = 0, .point = {}};
             keep_contacts_before(contact);

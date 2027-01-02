@@ -12,6 +12,7 @@ add_executable(impulse_tests
   physics/aabb_tree_test.cpp
   physics/box_collision_test.cpp
   physics/box_world_test.cpp
+  physics/broad_phase_test.cpp
   physics/collision_test.cpp
   physics/contact_solver_test.cpp
   physics/fixed_timestep_test.cpp

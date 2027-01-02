@@ -1,6 +1,7 @@
 add_library(impulse_physics STATIC
   aabb_tree.cpp aabb_tree.hpp
   box_collision.cpp
+  broad_phase.cpp broad_phase.hpp
   collision.cpp collision.hpp
   contact_solver.cpp contact_solver.hpp
   fixed_timestep.cpp fixed_timestep.hpp
