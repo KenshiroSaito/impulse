@@ -117,13 +117,18 @@ void Panel::draw(GLFWwindow* window, const GlInfo& gl, const Timings& timings,
         draw_spawn(simulation);
         draw_parameters(simulation);
         if (ImGui::CollapsingHeader("Debug drawing", ImGuiTreeNodeFlags_DefaultOpen)) {
-            constexpr float second_column = 170.0F;
-            ImGui::Checkbox("Contact points", &debug_view_.contact_points);
+            constexpr float second_column = 120.0F;
+            constexpr float third_column = 230.0F;
+            ImGui::Checkbox("Contacts", &debug_view_.contact_points);
             ImGui::SameLine(second_column);
-            ImGui::Checkbox("Contact normals", &debug_view_.contact_normals);
+            ImGui::Checkbox("Normals", &debug_view_.contact_normals);
+            ImGui::SameLine(third_column);
             ImGui::Checkbox("Velocities", &debug_view_.velocities);
-            ImGui::SameLine(second_column);
             ImGui::Checkbox("Islands", &debug_view_.islands);
+            ImGui::SameLine(second_column);
+            ImGui::Checkbox("Bounds", &debug_view_.bounding_boxes);
+            ImGui::SameLine(third_column);
+            ImGui::Checkbox("Tree", &debug_view_.tree);
         }
         draw_controls();
         draw_build(window, gl);
