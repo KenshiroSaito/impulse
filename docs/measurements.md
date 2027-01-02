@@ -284,3 +284,27 @@ Whole frames of the app with boxes, measured as in M3b:
 | 2,500 | 16.7 ms | 14.4 ms | 14.0 ms |
 
 The limit of 2,000 bodies stays, because shadows will take some of this time.
+
+## 2027-01-01: M4b shadows
+
+Machine, window and method: as for M4a. Time to draw the scene, including the shadow map of 4096 x 4096 points. Two runs each:
+
+| Bodies | Draw calls | CPU | CPU and GPU without shadows (M4a) | with shadows |
+|---|---|---|---|---|
+| 500 spheres | 5 | 0.06 ms, 0.07 ms | 1.87 ms, 1.91 ms | 3.42 ms, 2.71 ms |
+| 2,000 spheres | 5 | 0.05 ms | 4.84 ms, 5.32 ms | 5.54 ms, 5.63 ms |
+| 500 boxes | 3 | 0.07 ms, 0.06 ms | 1.29 ms, 1.30 ms | 1.49 ms, 1.50 ms |
+| 2,000 boxes | 3 | 0.05 ms, 0.06 ms | 1.78 ms, 1.79 ms | 2.63 ms, 2.57 ms |
+
+A whole frame with 2,000 moving boxes takes 10.6 ms, as in M4a (10.7 ms), because the GPU draws while the CPU calculates the next step.
+
+A map of 2048 x 2048 points saves at most 0.3 ms and makes the edges twice as blurred:
+
+| Bodies | 2048 | 4096 |
+|---|---|---|
+| 80 spheres | 1.44 ms, 1.47 ms | 1.68 ms, 1.70 ms |
+| 2,000 spheres | 5.65 ms, 5.64 ms | 5.48 ms, 5.57 ms |
+| 80 boxes | 1.36 ms | 1.55 ms |
+| 2,000 boxes | 2.21 ms, 2.25 ms | 2.50 ms, 2.52 ms |
+
+The distance that lookups move away from the surface was chosen from close-up pictures with both sizes of the map. With 0 (2048 only) and 1 point there are stripes on spheres and boxes. With 3 points there are none, and no gap is visible between a body and its shadow.
