@@ -18,8 +18,8 @@ using math::Vec3;
 
 namespace {
 
-/// Every pair of bodies is compared until M3, so the time per step grows with the square of this.
-constexpr int max_bodies = 1500;
+/// So many boxes in one pile can still be simulated and drawn in real time.
+constexpr int max_bodies = 2000;
 
 constexpr ImGuiSliderFlags clamped = ImGuiSliderFlags_AlwaysClamp; // also for typed values
 // NOLINTNEXTLINE(bugprone-signed-bitwise): ImGui declares its flags as int
