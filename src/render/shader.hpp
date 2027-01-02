@@ -29,6 +29,7 @@ private:
 
 // These set a uniform of the shader in use.
 void set_uniform(GLint location, bool value);
+void set_uniform(GLint location, float value);
 void set_uniform(GLint location, const math::Vec3& value);
 void set_uniform(GLint location, const math::Mat4& value);
 

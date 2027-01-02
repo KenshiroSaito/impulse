@@ -88,6 +88,10 @@ void set_uniform(GLint location, bool value) {
     IMPULSE_GL_CHECK(glUniform1i(location, value ? 1 : 0));
 }
 
+void set_uniform(GLint location, float value) {
+    IMPULSE_GL_CHECK(glUniform1f(location, value));
+}
+
 void set_uniform(GLint location, const math::Vec3& value) {
     IMPULSE_GL_CHECK(glUniform3f(location, value.x, value.y, value.z));
 }
