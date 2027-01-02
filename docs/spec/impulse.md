@@ -188,10 +188,10 @@ Split into two parts. The scope and the criteria below are for M3 as a whole.
 - **M3a**: profiling and benchmarks. Done when criterion 2 is met.
 - **M3b**: broad phase. Done when criterion 1 is met and the table shows the new times.
 
-- **Broad phase**: a dynamic AABB tree with fattened AABBs. It is preferred to a spatial hash because the sizes of the bodies differ by a factor of 20, which makes it hard to choose a cell size. The pair order stays deterministic.
-- **Profiling**: scoped timers for broad phase, narrow phase, solver and integration, shown in ImGui. Tracy is optional.
+- **Broad phase**: a dynamic AABB tree with fattened AABBs. It is preferred to a spatial hash because the sizes of the bodies differ by a factor of 20, which makes it hard to choose a cell size. The pair order stays deterministic. The fattened boxes only preselect: the pairs are those whose exact bounding boxes overlap.
+- **Profiling**: scoped timers for broad phase, narrow phase, solver and integration, shown in ImGui. Tracy is optional and was not needed.
 - **Benchmarks**: `impulse_bench` runs fixed headless scenarios (1,000 and 5,000 spheres; a pile of 1,000 boxes) with sleeping disabled and prints milliseconds per step. Results go in a README table together with machine and build details.
-- **Parallelism**: optional, and only if determinism is preserved.
+- **Parallelism**: optional, and only if determinism is preserved. Not done: a step with 5,000 spheres fits into 1/60 s on one thread.
 
 Done when:
 
