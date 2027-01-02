@@ -10,8 +10,8 @@
 
 namespace impulse::render {
 
-/// Collects copies of one mesh during a frame and draws them with a single call. Needs a current
-/// OpenGL context for its whole lifetime.
+/// Collects copies of one mesh during a frame and draws all of them with a single call. Needs a
+/// current OpenGL context for its whole lifetime.
 class MeshBatch {
 public:
     explicit MeshBatch(const math::MeshData& mesh);
@@ -24,9 +24,12 @@ public:
     /// The mesh is scaled along its own axes before it is turned and moved.
     void add(const math::Transform& transform, const math::Vec3& scale, const math::Vec3& color);
 
-    /// Draws the collected copies with the shader in use and forgets them. lit.vert declares the
+    /// Sends the collected copies to the GPU and forgets them here.
+    void upload();
+
+    /// Draws the copies of the last upload with the shader in use. lit.vert declares the
     /// attributes.
-    void draw();
+    void draw() const;
 
 private:
     /// What differs between the copies. The vertex shader does the rest.
@@ -42,6 +45,7 @@ private:
     GLuint instance_buffer_ = 0;
     GLsizei index_count_;
     std::vector<Instance> instances_;
+    GLsizei uploaded_count_ = 0;
 };
 
 } // namespace impulse::render

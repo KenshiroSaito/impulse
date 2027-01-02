@@ -2,11 +2,11 @@
 
 A real-time 3D rigid-body physics engine with its own OpenGL renderer, written in C++20 without a game engine or a physics library.
 
-![Spheres fall into a pit and pile up, then contact points, contact normals and velocities are shown](docs/media/spheres.gif)
+![Spheres and boxes fall into a pit and pile up; then a heavy sphere knocks down a pyramid of boxes, and contact points and normals are shown](docs/media/bodies.gif)
 
 ## Status
 
-**M4a (instancing) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. A tree finds the bodies that are close to each other, so a step with 5,000 spheres takes less than 10 ms. All bodies of one shape are drawn with a single call. M4b (shadows) comes next.
+**M4 (rendering) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. A tree finds the bodies that are close to each other, so a step with 5,000 spheres takes less than 10 ms. Bodies cast shadows, and all bodies of one shape are drawn with a single call. M5 (joints, convex hulls, and a fluid or cloth) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -115,6 +115,7 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - There is no rolling resistance, and nothing slows a body that turns about the line through its contact points, such as a sphere that spins in place. One such body keeps everything that it touches awake, so piles with spheres often do not fall asleep. Piles of boxes do.
 - A body that moves more slowly than 5 cm/s for half a second stops when it falls asleep, even without gravity.
 - The gyroscopic term is ignored.
+- One shadow map covers everything, so shadows get blurred while bodies are spread over a large height.
 - Results are identical only for the same build on the same platform.
 
 ## Design notes
@@ -143,8 +144,11 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **At most 8 steps run per frame.** Whole steps beyond that are dropped and the panel shows "Slowed"; the fraction of a step is kept, so the interpolation does not jump.
 - **Camera math, mesh generation and the timestep contain no OpenGL** and live in `impulse_math` and `impulse_physics`, where CI can test them. `impulse_render` only uploads and draws.
 - **All bodies of one shape are drawn with one call** (instancing). For each body the GPU gets its position, orientation as a quaternion, size and color, and the vertex shader does the rest. This is less than half the data of two matrices, and the CPU computes none.
-- **Draw calls only collect what to draw**, and everything appears at the end of the frame, so the same bodies can later be drawn again for shadows.
+- **Draw calls only collect what to draw**, and everything appears at the end of the frame, so the same data serves for the shadows too.
 - **Bounding boxes are drawn around the bodies as they appear on the screen.** The boxes of the tree are those of the last step, so a fast body can be slightly ahead of its box.
+- **Shadows come from a shadow map**: the scene is first drawn from the light, which keeps only the depth of 4096 x 4096 points. A point of the picture is in shadow if the map has something nearer to the light. Nine lookups are averaged to make the edges soft.
+- **The shadow map is fitted around the bodies in every frame**, so its points are as dense as possible. Their size changes only in steps of 19 %, and they stay on a fixed grid. The edges of shadows would otherwise flicker while bodies move.
+- **Lookups are moved away from the surface** by up to three points of the map. Without this, lit surfaces show stripes, because neighbouring points of a sloped surface are nearer to the light ([measurements](docs/measurements.md)).
 - **Shaders are embedded in the program** when it is built, so it runs from any directory.
 - **Colors are linear** in the code and converted to sRGB (gamma 2.2) at the end of the fragment shader.
 

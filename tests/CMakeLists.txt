@@ -7,6 +7,7 @@ add_executable(impulse_tests
   math/mesh_data_test.cpp
   math/projection_zero_to_one_test.cpp
   math/quaternion_test.cpp
+  math/shadow_view_test.cpp
   math/transform_test.cpp
   math/vec3_test.cpp
   physics/aabb_tree_test.cpp
