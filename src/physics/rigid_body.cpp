@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstddef>
 
 namespace impulse::physics {
 
@@ -32,6 +34,22 @@ float bounding_radius(const Shape& shape) {
         return sphere->radius;
     }
     return 0.5F * math::length(std::get<Box>(shape).size);
+}
+
+math::Aabb bounding_box(const Shape& shape, const Transform& pose) {
+    Vec3 reach; // from the centre along each axis
+    if (const auto* sphere = std::get_if<Sphere>(&shape)) {
+        reach = {sphere->radius, sphere->radius, sphere->radius};
+    } else {
+        const Vec3 half = std::get<Box>(shape).size * 0.5F;
+        const Mat3 rotation = math::to_mat3(pose.orientation);
+        const auto along = [&](std::size_t axis) {
+            return std::abs(rotation(axis, 0)) * half.x + std::abs(rotation(axis, 1)) * half.y +
+                   std::abs(rotation(axis, 2)) * half.z;
+        };
+        reach = {along(0), along(1), along(2)};
+    }
+    return {.min = pose.position - reach, .max = pose.position + reach};
 }
 
 float inner_radius(const Shape& shape) {
