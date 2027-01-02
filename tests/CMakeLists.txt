@@ -9,6 +9,7 @@ add_executable(impulse_tests
   math/quaternion_test.cpp
   math/transform_test.cpp
   math/vec3_test.cpp
+  physics/aabb_tree_test.cpp
   physics/box_collision_test.cpp
   physics/box_world_test.cpp
   physics/collision_test.cpp

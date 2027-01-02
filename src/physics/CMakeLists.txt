@@ -1,4 +1,5 @@
 add_library(impulse_physics STATIC
+  aabb_tree.cpp aabb_tree.hpp
   box_collision.cpp
   collision.cpp collision.hpp
   contact_solver.cpp contact_solver.hpp
