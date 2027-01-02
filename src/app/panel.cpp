@@ -96,6 +96,14 @@ void draw_build(GLFWwindow* window, const GlInfo& gl) {
 
 } // namespace
 
+void StepStats::add(const physics::StepTimes& times) {
+    total.add(times.total());
+    broad_phase.add(times.broad_phase);
+    narrow_phase.add(times.narrow_phase);
+    solver.add(times.solver);
+    integration.add(times.integration);
+}
+
 bool Panel::take_step_request() {
     return std::exchange(step_requested_, false);
 }
@@ -129,9 +137,13 @@ void Panel::draw_simulation(const Timings& timings, physics::Simulation& simulat
         ImGui::SameLine();
         ImGui::TextColored(ImVec4(1.0F, 0.6F, 0.1F, 1.0F), "Slowed");
     }
-    ImGui::Text("Step: mean %.3f ms, max %.3f ms",
-                static_cast<double>(timings.step_milliseconds.mean()),
-                static_cast<double>(timings.step_milliseconds.max()));
+    ImGui::Text("Step: mean %.3f ms, max %.3f ms", static_cast<double>(timings.steps.total.mean()),
+                static_cast<double>(timings.steps.total.max()));
+    ImGui::Text("Broad %.2f  Narrow %.2f  Solver %.2f  Move %.2f",
+                static_cast<double>(timings.steps.broad_phase.mean()),
+                static_cast<double>(timings.steps.narrow_phase.mean()),
+                static_cast<double>(timings.steps.solver.mean()),
+                static_cast<double>(timings.steps.integration.mean()));
     const physics::World& world = simulation.world();
     ImGui::Text("Bodies: %zu (%td asleep)   Contacts: %zu", world.bodies().size(),
                 std::ranges::count_if(world.bodies(), &physics::RigidBody::asleep),
