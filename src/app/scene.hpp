@@ -17,6 +17,8 @@ struct DebugView {
     bool contact_points = false;
     bool contact_normals = false;
     bool velocities = false;
+    bool bounding_boxes = false;
+    bool tree = false; // of the broad phase
 };
 
 /// Draws the ground, the edge of the pit and the bodies, between the previous step (alpha 0) and
@@ -24,7 +26,7 @@ struct DebugView {
 void draw_world(render::Renderer& renderer, const physics::World& world, float alpha,
                 const DebugView& view);
 
-/// Draws the contacts and velocities on top of the world.
+/// Draws the contacts, velocities and boxes on top of the world.
 void draw_debug(render::Renderer& renderer, const physics::World& world, float alpha,
                 const DebugView& view);
 

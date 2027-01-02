@@ -36,6 +36,9 @@ public:
     /// Must be called when the bodies are removed.
     void clear();
 
+    /// The boxes are where they were when the pairs were last looked for.
+    [[nodiscard]] const AabbTree& tree() const { return tree_; }
+
 private:
     /// Lets the boxes follow the bodies, and lists the bodies that have left their box in the tree.
     void update_boxes(std::span<const RigidBody> bodies);

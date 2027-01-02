@@ -21,8 +21,14 @@ public:
 
     [[nodiscard]] const math::Aabb& box(std::uint32_t item) const;
 
-    /// The largest number of nodes above a box. The time to find or move a box grows with it.
-    [[nodiscard]] int depth() const;
+    /// A node of the tree and the number of nodes above it.
+    struct Level {
+        math::Aabb box;
+        int depth = 0;
+    };
+
+    /// All nodes, each one before those that it encloses. For tests and debug drawing.
+    [[nodiscard]] std::vector<Level> levels() const;
 
     /// Writes the numbers of the boxes that overlap `box` to `items`, in no particular order.
     void find_overlaps(const math::Aabb& box, std::vector<std::uint32_t>& items);

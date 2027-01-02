@@ -262,3 +262,25 @@ The limit of the app was raised from 1,500 to 2,000 bodies. Whole frames of the 
 | 1,500 | 8.4 ms | 7.0 ms |
 | 2,000 | 12.4 ms | 10.3 ms |
 | 2,500 | 16.7 ms | 14.0 ms |
+
+## 2027-01-01: M4a instancing
+
+Machine and tools: as for M0, release build, window of 2560 x 1440 pixels with 4 samples per pixel. Time to draw the scene without the panel, mean of 100 frames while the bodies pile up in the pit. "CPU" ends when the last call returns, "CPU and GPU" when `glFinish` returns. Each value is from two runs.
+
+| Bodies | Draw calls before | now | CPU before | now | CPU and GPU before | now |
+|---|---|---|---|---|---|---|
+| 500 spheres | 505 | 3 | 0.50 ms, 0.52 ms | 0.02 ms | 2.58 ms, 2.64 ms | 1.87 ms, 1.91 ms |
+| 2,000 spheres | 2,005 | 3 | 1.48 ms, 1.50 ms | 0.04 ms | 7.03 ms, 7.29 ms | 4.84 ms, 5.32 ms |
+| 500 boxes | 505 | 2 | 0.41 ms | 0.04 ms | 1.66 ms, 1.68 ms | 1.29 ms, 1.30 ms |
+| 2,000 boxes | 2,005 | 2 | 1.43 ms, 1.41 ms | 0.04 ms | 3.37 ms, 3.52 ms | 1.78 ms, 1.79 ms |
+
+One call draws the ground, one the boxes with the four walls of the pit, and one the spheres. The pictures are the same except for rounding at some edges: at most 841 of 7.8 million color values outside the panel differ.
+
+Whole frames of the app with boxes, measured as in M3b:
+
+| Boxes | Frame before | Frame now | Step |
+|---|---|---|---|
+| 2,000 | 12.4 ms | 10.7 ms | 10.3 ms |
+| 2,500 | 16.7 ms | 14.4 ms | 14.0 ms |
+
+The limit of 2,000 bodies stays, because shadows will take some of this time.

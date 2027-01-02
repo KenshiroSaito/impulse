@@ -1,8 +1,6 @@
 #include "physics/aabb_tree.hpp"
 
-#include <algorithm>
 #include <cassert>
-#include <cstddef>
 #include <utility>
 
 namespace impulse::physics {
@@ -44,16 +42,23 @@ const Aabb& AabbTree::box(std::uint32_t item) const {
     return nodes_[leaf_of(item)].box;
 }
 
-int AabbTree::depth() const {
-    int deepest = 0;
-    for (std::size_t leaf = 0; leaf < nodes_.size(); leaf += 2) {
-        int above = 0;
-        for (Index node = nodes_[leaf].parent; node != none; node = nodes_[node].parent) {
-            ++above;
-        }
-        deepest = std::max(deepest, above);
+std::vector<AabbTree::Level> AabbTree::levels() const {
+    std::vector<Level> result;
+    std::vector<std::pair<Index, int>> open; // nodes to visit and their depths
+    if (root_ != none) {
+        open.emplace_back(root_, 0);
     }
-    return deepest;
+    while (!open.empty()) {
+        const auto [index, depth] = open.back();
+        open.pop_back();
+        result.push_back({.box = nodes_[index].box, .depth = depth});
+        if (!is_leaf(index)) {
+            for (const Index child : nodes_[index].children) {
+                open.emplace_back(child, depth + 1);
+            }
+        }
+    }
+    return result;
 }
 
 void AabbTree::find_overlaps(const Aabb& box, std::vector<std::uint32_t>& items) {

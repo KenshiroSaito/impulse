@@ -10,7 +10,6 @@ namespace impulse::render {
 
 namespace {
 
-using math::Mat3;
 using math::Mat4;
 using math::Vec3;
 
@@ -28,14 +27,11 @@ float to_srgb(float linear) {
 } // namespace
 
 Renderer::Renderer()
-    : shader_(shaders::lit_vert, shaders::lit_frag), box_(math::make_box()),
-      sphere_(math::make_sphere(24, 48)), plane_(math::make_plane()),
+    : shader_(shaders::lit_vert, shaders::lit_frag), boxes_(math::make_box()),
+      spheres_(math::make_sphere(24, 48)), ground_(math::make_plane()),
       view_projection_uniform_(shader_.uniform("view_projection")),
-      model_uniform_(shader_.uniform("model")),
-      normal_matrix_uniform_(shader_.uniform("normal_matrix")),
       camera_position_uniform_(shader_.uniform("camera_position")),
       to_light_uniform_(shader_.uniform("to_light")),
-      base_color_uniform_(shader_.uniform("base_color")),
       sky_color_uniform_(shader_.uniform("sky_color")),
       is_ground_uniform_(shader_.uniform("is_ground")) {}
 
@@ -55,28 +51,20 @@ void Renderer::begin_frame(int width, int height, const math::FlyCamera& camera)
          .far_distance = far_distance});
     camera_position_ = camera.position();
     view_projection_ = projection * camera.view();
-    shader_.use();
-    set_uniform(view_projection_uniform_, view_projection_);
-    set_uniform(camera_position_uniform_, camera_position_);
-    set_uniform(to_light_uniform_, math::normalize(light_direction));
-    set_uniform(sky_color_uniform_, sky_color);
-    set_uniform(is_ground_uniform_, false);
 }
 
 void Renderer::draw_sphere(const math::Transform& transform, float radius, const Vec3& color) {
-    draw(sphere_, transform, {radius, radius, radius}, color);
+    spheres_.add(transform, {radius, radius, radius}, color);
 }
 
 void Renderer::draw_box(const math::Transform& transform, const Vec3& size, const Vec3& color) {
-    draw(box_, transform, size, color);
+    boxes_.add(transform, size, color);
 }
 
 void Renderer::draw_ground() {
     const math::Transform below_camera{.position = {camera_position_.x, 0.0F, camera_position_.z},
                                        .orientation = {}};
-    set_uniform(is_ground_uniform_, true);
-    draw(plane_, below_camera, {ground_size, 1.0F, ground_size}, ground_color);
-    set_uniform(is_ground_uniform_, false);
+    ground_.add(below_camera, {ground_size, 1.0F, ground_size}, ground_color);
 }
 
 void Renderer::draw_line(const Vec3& from, const Vec3& to, const Vec3& color) {
@@ -84,18 +72,17 @@ void Renderer::draw_line(const Vec3& from, const Vec3& to, const Vec3& color) {
 }
 
 void Renderer::end_frame() {
+    shader_.use();
+    set_uniform(view_projection_uniform_, view_projection_);
+    set_uniform(camera_position_uniform_, camera_position_);
+    set_uniform(to_light_uniform_, math::normalize(light_direction));
+    set_uniform(sky_color_uniform_, sky_color);
+    set_uniform(is_ground_uniform_, false);
+    boxes_.draw();
+    spheres_.draw();
+    set_uniform(is_ground_uniform_, true);
+    ground_.draw();
     lines_.draw(view_projection_);
-}
-
-void Renderer::draw(const GpuMesh& mesh, const math::Transform& transform, const Vec3& scale,
-                    const Vec3& color) {
-    // The inverse transpose of rotation * scale. The shader normalises the result.
-    const Mat3 normal_matrix = math::to_mat3(transform.orientation) *
-                               Mat3::diagonal({1.0F / scale.x, 1.0F / scale.y, 1.0F / scale.z});
-    set_uniform(model_uniform_, math::to_mat4(transform) * Mat4::scaling(scale));
-    set_uniform(normal_matrix_uniform_, normal_matrix);
-    set_uniform(base_color_uniform_, color);
-    mesh.draw();
 }
 
 } // namespace impulse::render

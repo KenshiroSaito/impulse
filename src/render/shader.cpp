@@ -92,10 +92,6 @@ void set_uniform(GLint location, const math::Vec3& value) {
     IMPULSE_GL_CHECK(glUniform3f(location, value.x, value.y, value.z));
 }
 
-void set_uniform(GLint location, const math::Mat3& value) {
-    IMPULSE_GL_CHECK(glUniformMatrix3fv(location, 1, GL_FALSE, value.elements.data()));
-}
-
 void set_uniform(GLint location, const math::Mat4& value) {
     IMPULSE_GL_CHECK(glUniformMatrix4fv(location, 1, GL_FALSE, value.data()));
 }

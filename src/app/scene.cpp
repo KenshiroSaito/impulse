@@ -1,5 +1,6 @@
 #include "app/scene.hpp"
 
+#include "math/aabb.hpp"
 #include "math/transform.hpp"
 #include "math/vec3.hpp"
 #include "physics/spawn.hpp"
@@ -25,10 +26,10 @@ Vec3 body_color(std::size_t index) {
     return colors.at(index % colors.size());
 }
 
-/// Neighbouring IDs get very different hues.
-Vec3 island_color(physics::BodyId island) {
+/// Neighbouring numbers get very different hues.
+Vec3 distinct_color(std::uint32_t number) {
     // Multiples of the golden ratio are spread evenly around the circle of hues.
-    const float hue = static_cast<float>(island * 2654435769U >> 8U) / 16777216.0F;
+    const float hue = static_cast<float>(number * 2654435769U >> 8U) / 16777216.0F;
     const auto channel = [&](float offset) {
         const float wave =
             0.5F + 0.5F * std::cos(2.0F * std::numbers::pi_v<float> * (hue - offset));
@@ -70,6 +71,22 @@ void draw_cross(render::Renderer& renderer, const Vec3& position, const Vec3& co
     }
 }
 
+void draw_edges(render::Renderer& renderer, const math::Aabb& box, const Vec3& color) {
+    const Vec3& low = box.min;
+    const Vec3& high = box.max;
+    for (const float a : {0.0F, 1.0F}) {
+        for (const float b : {0.0F, 1.0F}) {
+            const float x = std::lerp(low.x, high.x, a);
+            const float y = std::lerp(low.y, high.y, b);
+            const float other_y = std::lerp(low.y, high.y, a);
+            const float z = std::lerp(low.z, high.z, b);
+            renderer.draw_line({low.x, other_y, z}, {high.x, other_y, z}, color);
+            renderer.draw_line({x, low.y, z}, {x, high.y, z}, color);
+            renderer.draw_line({x, y, low.z}, {x, y, high.z}, color);
+        }
+    }
+}
+
 } // namespace
 
 physics::World make_scene() {
@@ -93,7 +110,7 @@ void draw_world(render::Renderer& renderer, const physics::World& world, float a
     for (std::size_t i = 0; i < world.bodies().size(); ++i) {
         const physics::RigidBody& body = world.bodies()[i];
         const math::Transform pose = math::interpolate(body.previous_pose, body.pose, alpha);
-        const Vec3 color = (view.islands ? island_color(world.islands()[i]) : body_color(i)) *
+        const Vec3 color = (view.islands ? distinct_color(world.islands()[i]) : body_color(i)) *
                            (body.asleep ? dimming : 1.0F);
         if (const auto* sphere = std::get_if<physics::Sphere>(&body.shape)) {
             renderer.draw_sphere(pose, sphere->radius, color);
@@ -107,6 +124,7 @@ void draw_debug(render::Renderer& renderer, const physics::World& world, float a
                 const DebugView& view) {
     constexpr Vec3 normal_color{0.1F, 1.0F, 0.9F};
     constexpr Vec3 velocity_color{1.0F, 0.1F, 0.6F};
+    constexpr Vec3 box_color{1.0F, 0.9F, 0.3F};
     constexpr float normal_length = 0.3F;    // metres
     constexpr float velocity_seconds = 0.1F; // the arrow shows the distance covered in this time
 
@@ -126,6 +144,18 @@ void draw_debug(render::Renderer& renderer, const physics::World& world, float a
                 math::lerp(body.previous_pose.position, body.pose.position, alpha);
             renderer.draw_line(position, position + body.linear_velocity * velocity_seconds,
                                velocity_color);
+        }
+    }
+    if (view.bounding_boxes) {
+        for (const physics::RigidBody& body : world.bodies()) {
+            const math::Transform pose = math::interpolate(body.previous_pose, body.pose, alpha);
+            draw_edges(renderer, physics::bounding_box(body.shape, pose), box_color);
+        }
+    }
+    if (view.tree) {
+        for (const physics::AabbTree::Level& level : world.tree().levels()) {
+            draw_edges(renderer, level.box,
+                       distinct_color(static_cast<std::uint32_t>(level.depth)));
         }
     }
 }

@@ -7,8 +7,8 @@ impulse_embed_shaders("${CMAKE_CURRENT_BINARY_DIR}/generated/render/shader_sourc
 
 add_library(impulse_render STATIC
   gl_check.cpp gl_check.hpp
-  gpu_mesh.cpp gpu_mesh.hpp
   line_batch.cpp line_batch.hpp
+  mesh_batch.cpp mesh_batch.hpp
   renderer.cpp renderer.hpp
   shader.cpp shader.hpp
   vertex_attribute.hpp)
