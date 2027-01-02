@@ -41,7 +41,7 @@ void check_overlaps(AabbTree& tree, const std::vector<Aabb>& boxes, const Aabb& 
 TEST_CASE("An empty tree finds nothing", "[aabb_tree]") {
     AabbTree tree;
     check_overlaps(tree, {}, {.min = {-1, -1, -1}, .max = {1, 1, 1}});
-    CHECK(tree.depth() == 0);
+    CHECK(tree.levels().empty());
 }
 
 TEST_CASE("The only box of a tree can move", "[aabb_tree]") {
@@ -83,6 +83,33 @@ TEST_CASE("Boxes in a row do not make the tree deep", "[aabb_tree]") {
         const Vec3 corner{static_cast<float>(i) * 1.5F, 0.0F, 0.0F};
         tree.add({.min = corner, .max = corner + Vec3{1, 1, 1}});
     }
-    CHECK(tree.depth() >= 10); // no binary tree with 1024 leaves has fewer levels
-    CHECK(tree.depth() <= 20);
+    const int deepest = std::ranges::max(tree.levels(), {}, &AabbTree::Level::depth).depth;
+    CHECK(deepest >= 10); // no binary tree with 1024 leaves has fewer levels
+    CHECK(deepest <= 20);
+}
+
+TEST_CASE("The levels of a tree enclose each other", "[aabb_tree]") {
+    Random random(2);
+    AabbTree tree;
+    std::vector<Aabb> boxes(100);
+    std::ranges::generate(boxes, [&] { return random_box(random); });
+    for (const Aabb& box : boxes) {
+        tree.add(box);
+    }
+    const std::vector<AabbTree::Level> levels = tree.levels();
+    REQUIRE(levels.size() == 199); // 100 leaves and 99 inner nodes
+    CHECK(levels.front().depth == 0);
+    std::vector<Aabb> enclosing; // from the root to the current node
+    for (const AabbTree::Level& level : levels) {
+        const auto depth = static_cast<std::size_t>(level.depth);
+        REQUIRE(depth <= enclosing.size());
+        enclosing.resize(depth);
+        if (!enclosing.empty()) {
+            REQUIRE(contains(enclosing.back(), level.box));
+        }
+        enclosing.push_back(level.box);
+    }
+    for (const Aabb& box : boxes) {
+        CHECK(std::ranges::count(levels, box, &AabbTree::Level::box) == 1);
+    }
 }

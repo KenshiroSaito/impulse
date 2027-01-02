@@ -1,6 +1,7 @@
 #pragma once
 
 #include "math/vec3.hpp"
+#include "physics/aabb_tree.hpp"
 #include "physics/broad_phase.hpp"
 #include "physics/collision.hpp"
 #include "physics/contact_solver.hpp"
@@ -57,6 +58,9 @@ public:
 
     /// The smallest ID in the island of each body, as of the last step.
     [[nodiscard]] std::span<const BodyId> islands() const { return islands_; }
+
+    /// The tree that found the bodies that are close to each other in the last step.
+    [[nodiscard]] const AabbTree& tree() const { return broad_phase_.tree(); }
 
     /// How long the last step took.
     [[nodiscard]] const StepTimes& step_times() const { return step_times_; }
