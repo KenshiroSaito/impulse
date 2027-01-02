@@ -200,9 +200,17 @@ Done when:
 
 ### M4 Rendering
 
-- Instanced rendering.
-- Shadow mapping for a directional light.
-- Debug drawing of AABBs and broad-phase tree nodes, in addition to the contact drawing from M1 and M2.
+Split into two parts.
+
+- **M4a**: instanced rendering, and debug drawing of AABBs and broad-phase tree nodes, in addition to the contact drawing from M1 and M2.
+- **M4b**: shadow mapping for a directional light.
+
+Done when:
+
+1. (M4a) Bodies are drawn with one call per shape, however many there are, and the drawing time before and after is recorded.
+2. (M4a) AABBs and tree nodes can be switched on in the panel.
+3. (M4b) Bodies cast shadows on the ground and on each other. Screenshots show no conspicuous stripes (shadow acne) and no gap between a body and its shadow.
+4. (M4b) The time that shadows take is recorded, and the README has a new GIF.
 
 ### M5 Extensions
 

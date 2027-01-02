@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M3 (scale and performance) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. A tree finds the bodies that are close to each other, so a step with 5,000 spheres takes less than 10 ms. M4 (rendering) comes next.
+**M4a (instancing) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. A tree finds the bodies that are close to each other, so a step with 5,000 spheres takes less than 10 ms. All bodies of one shape are drawn with a single call. M4b (shadows) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -35,7 +35,7 @@ The panel shows how long a step takes and how this time is divided: finding pair
 - **Tower, Pyramid**: replace all bodies with 10 or 21 stacked boxes.
 - **Spawn**: adds one sphere or box with the given size, mass, position and velocity, or a shower of random ones.
 - **Parameters**: gravity, restitution, friction, the time step and whether bodies can sleep.
-- **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan), velocities (pink) and islands (bodies that touch have the same color, see [Sleeping](#sleeping)).
+- **Debug drawing**: contact points (one of eight colors for each feature, see [Boxes](#boxes)), contact normals (cyan), velocities (pink), islands (bodies that touch have the same color, see [Sleeping](#sleeping)), bounding boxes (yellow) and the tree that finds close bodies (one color for each level, see [Broad phase](#broad-phase)).
 
 Ctrl-click a slider to type a value.
 
@@ -142,6 +142,9 @@ A plane or a static body has $1/m = 0$ and $I^{-1} = 0$, so its terms vanish. Fo
 - **The simulation runs in fixed steps** and the picture is interpolated between the last two, so motion is smooth at any frame rate. It is therefore up to one step (1/60 s) behind.
 - **At most 8 steps run per frame.** Whole steps beyond that are dropped and the panel shows "Slowed"; the fraction of a step is kept, so the interpolation does not jump.
 - **Camera math, mesh generation and the timestep contain no OpenGL** and live in `impulse_math` and `impulse_physics`, where CI can test them. `impulse_render` only uploads and draws.
+- **All bodies of one shape are drawn with one call** (instancing). For each body the GPU gets its position, orientation as a quaternion, size and color, and the vertex shader does the rest. This is less than half the data of two matrices, and the CPU computes none.
+- **Draw calls only collect what to draw**, and everything appears at the end of the frame, so the same bodies can later be drawn again for shadows.
+- **Bounding boxes are drawn around the bodies as they appear on the screen.** The boxes of the tree are those of the last step, so a fast body can be slightly ahead of its box.
 - **Shaders are embedded in the program** when it is built, so it runs from any directory.
 - **Colors are linear** in the code and converted to sRGB (gamma 2.2) at the end of the fragment shader.
 
