@@ -6,7 +6,7 @@ A real-time 3D rigid-body physics engine with its own OpenGL renderer, written i
 
 ## Status
 
-**M2 (box collisions) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. M3 (scale and performance) comes next.
+**M3a (profiling and benchmarks) is done.** Spheres and boxes fall, collide and come to rest in a pit. Towers and pyramids of boxes stand, and bodies at rest fall asleep. The phases of a step are timed. M3b (broad phase) comes next.
 
 The milestones are defined in [docs/spec/impulse.md](docs/spec/impulse.md#milestones). Measurements are logged in [docs/measurements.md](docs/measurements.md). How the work is organised is described in [CONTRIBUTING.md](CONTRIBUTING.md).
 
@@ -29,7 +29,7 @@ The other presets are `release`, `asan` (AddressSanitizer and UndefinedBehaviorS
 
 Hold the right mouse button to look around, move with W A S D, go up with Space or E and down with left Ctrl or Q, and hold Shift to move faster. Click a body with the left mouse button to push it away from you. Sleeping bodies are darker.
 
-The panel has these parts:
+The panel shows how long a step takes and how this time is divided: finding pairs of bodies that are close (broad phase), finding their contacts (narrow phase), the solver with sleeping, and moving the bodies. Its controls are:
 
 - **Pause, Step, Reset**: Step advances a paused simulation by one time step. Reset brings back the first scene and keeps the parameters.
 - **Tower, Pyramid**: replace all bodies with 10 or 21 stacked boxes.
@@ -41,6 +41,23 @@ Ctrl-click a slider to type a value.
 
 If the configuration stops because the compiler does not target arm64, an x86_64 CMake is being used, usually from an Intel Homebrew. Use the one in `.venv` and delete the build directory.
 
+## Benchmarks
+
+```sh
+cmake --workflow --preset release
+./build/release/bench/impulse_bench
+```
+
+Random bodies fall into a pit for ten seconds. The table gives the mean time per step over the last two seconds, when they have piled up. Sleeping is switched off, because a pile that sleeps takes no time.
+
+| Scenario | Contact points | Step | Broad phase | Narrow phase | Solver | Integration |
+|---|---|---|---|---|---|---|
+| 1,000 spheres | 2,657 | 2.56 ms | 0.69 ms | 0.06 ms | 1.81 ms | 0.01 ms |
+| 5,000 spheres | 13,633 | 26.41 ms | 16.68 ms | 0.30 ms | 9.39 ms | 0.04 ms |
+| 1,000 boxes | 5,425 | 4.90 ms | 0.77 ms | 0.84 ms | 3.28 ms | 0.01 ms |
+
+Apple M3, macOS 27.2.1, Apple Clang 21, release build, one thread, 2027-01-01. Every pair of bodies is still compared in the broad phase.
+
 ## How it works
 
 | Library | Contents |
@@ -49,13 +66,14 @@ If the configuration stops because the compiler does not target arm64, an x86_64
 | `src/physics` | bodies, collision detection, contact solver, recording and replay |
 | `src/render` | OpenGL meshes, shaders and lines |
 | `src/app` | window, main loop and panel |
+| `bench` | benchmarks without a window |
 
 `math` and `physics` know nothing about the window or OpenGL, so CI tests them without a display.
 
 Each time step does the following:
 
 1. Apply the actions that the user queued.
-2. Find the contacts between all bodies and planes.
+2. Find the pairs of bodies that are close to each other, and then the contacts of these pairs and of the planes.
 3. Let groups of touching bodies fall asleep or wake up. Sleeping bodies skip the other steps.
 4. Add gravity to the velocities.
 5. Solve the contacts: change the velocities so that bodies stop moving into each other.
@@ -167,6 +185,13 @@ Splitting each step into ten substeps was tried as well. It held taller towers t
 - **A sleeping island wakes up when an active body touches it or when one of its bodies is pushed.** Changing a parameter wakes everything, because it can affect every body, and so does adding a plane or a static body.
 - **Contacts between sleeping bodies are kept instead of found again.** When everything sleeps, a step does nothing at all.
 - **Clicking a body pushes it** with an impulse along the line of sight, at the point that was clicked. The impulse gives a free body 2 m/s. It is a recorded command like all other actions.
+
+### Profiling
+
+- **A step is split into phases that run one after the other**, so that each can be timed on its own. The broad phase makes a list of pairs, and the narrow phase goes through it.
+- **The world measures its own steps** with the monotonic clock of the standard library and keeps only the last result. The times never influence the simulation.
+- **The benchmark prints a hash of each final state.** A change that should only make the engine faster must not change it.
+- **CI runs the benchmark for two steps** to check that it works. Its machines are too noisy to compare times.
 
 ## License
 

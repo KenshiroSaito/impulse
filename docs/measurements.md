@@ -209,3 +209,17 @@ Box 5 of a sleeping tower of ten boxes is pushed, 24 variants with differences o
 | 2 m/s | 0.5 m | 60 Hz | 3 | 3 |
 
 Up to 20 s after the push of 3 m/s all 24 towers still stood, so the sway itself makes them fall later.
+
+## 2027-01-01: M3a profiling and benchmarks
+
+Machine and tools: as for M0. `impulse_bench` from a release build, mean of steps 481 to 600, before the broad phase of M3b:
+
+| Scenario | Contact points | Step | Broad phase | Narrow phase | Solver | Integration |
+|---|---|---|---|---|---|---|
+| 1,000 spheres | 2,657 | 2.56 ms | 0.69 ms | 0.06 ms | 1.81 ms | 0.01 ms |
+| 5,000 spheres | 13,633 | 26.41 ms | 16.68 ms | 0.30 ms | 9.39 ms | 0.04 ms |
+| 1,000 boxes | 5,425 | 4.90 ms | 0.77 ms | 0.84 ms | 3.28 ms | 0.01 ms |
+
+A second run gave 2.56 ms, 26.96 ms and 4.86 ms, so differences below 3 % mean nothing. The slowest step is not listed here because other programs disturb it: it was 26.7 ms in one run with 5,000 spheres and 80 ms in the other.
+
+Splitting the step into separate phases did not change any result: 36 random scenes with 80 and 300 bodies, pushes and sleeping gave the same poses, velocities and contacts as before in each of 900 steps.

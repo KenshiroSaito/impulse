@@ -4,6 +4,7 @@
 #include "math/vec3.hpp"
 #include "physics/rolling_stats.hpp"
 #include "physics/simulation.hpp"
+#include "physics/step_times.hpp"
 
 #include <random>
 
@@ -17,8 +18,19 @@ struct GlInfo {
     const char* glsl_version;
 };
 
+/// How long the last steps took, in milliseconds.
+struct StepStats {
+    physics::RollingStats total;
+    physics::RollingStats broad_phase;
+    physics::RollingStats narrow_phase;
+    physics::RollingStats solver;
+    physics::RollingStats integration;
+
+    void add(const physics::StepTimes& times);
+};
+
 struct Timings {
-    const physics::RollingStats& step_milliseconds;
+    const StepStats& steps;
     bool slowed; // whether steps were dropped recently
 };
 

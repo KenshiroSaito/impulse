@@ -5,7 +5,6 @@
 #include "app/scene.hpp"
 #include "math/fly_camera.hpp"
 #include "physics/fixed_timestep.hpp"
-#include "physics/rolling_stats.hpp"
 #include "physics/simulation.hpp"
 #include "render/gl_check.hpp"
 #include "render/renderer.hpp"
@@ -17,7 +16,6 @@
 #include <imgui_impl_glfw.h>
 #include <imgui_impl_opengl3.h>
 
-#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <exception>
@@ -92,18 +90,15 @@ struct App {
     physics::FixedTimestep timestep;
     physics::Simulation simulation{make_scene()};
     Panel panel;
-    physics::RollingStats step_milliseconds;
+    StepStats step_stats;
     double last_frame_time = 0.0;
     double slowed_until = 0.0;
 };
 
 void run_steps(App& app, int count) {
-    using Clock = std::chrono::steady_clock;
     for (int i = 0; i < count; ++i) {
-        const Clock::time_point start = Clock::now();
         app.simulation.step();
-        app.step_milliseconds.add(
-            std::chrono::duration<float, std::milli>(Clock::now() - start).count());
+        app.step_stats.add(app.simulation.world().step_times());
     }
 }
 
@@ -132,8 +127,7 @@ void run_frame(GLFWwindow* window, const GlInfo& gl, App& app) {
     app.controls.update(window, app.camera, static_cast<float>(frame_seconds));
     simulate(app, frame_seconds);
     push_clicked_body(app.camera, app.simulation);
-    app.panel.draw(window, gl,
-                   {.step_milliseconds = app.step_milliseconds, .slowed = now < app.slowed_until},
+    app.panel.draw(window, gl, {.steps = app.step_stats, .slowed = now < app.slowed_until},
                    app.simulation);
     ImGui::Render();
 

@@ -115,7 +115,7 @@ TEST_CASE("A pyramid of 21 boxes stands", "[box_world][stacking]") {
 TEST_CASE("A pile of boxes comes to rest", "[box_world][stacking]") {
     World world;
     disable_sleeping(world);
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     std::mt19937 engine; // NOLINT(bugprone-random-generator-seed): the test must be repeatable
     for (const BodyDef& body : shower(ShowerKind::boxes, 100, 2.0F, 0.1F, engine)) {
         world.add_body(body);
@@ -317,7 +317,7 @@ TEST_CASE("Colliding boxes conserve momentum and hardly ever gain energy", "[box
 
 TEST_CASE("Boxes and spheres stay inside a pit", "[box_world]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     Random random(3);
     for (int i = 0; i < 48; ++i) {
         const int layer = i / 16;
@@ -367,7 +367,7 @@ TEST_CASE("A fast box does not pass through another one", "[box_world]") {
 TEST_CASE("Boxes are simulated deterministically", "[box_world][determinism]") {
     const auto simulate = [] {
         World world;
-        impulse::test::add_pit(world, 2.0F);
+        add_pit(world, 2.0F);
         Random random(4);
         for (int i = 0; i < 32; ++i) {
             const Vec3 position{static_cast<float>(i % 3) - 1.0F,

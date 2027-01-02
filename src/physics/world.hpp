@@ -6,6 +6,7 @@
 #include "physics/fixed_timestep.hpp"
 #include "physics/plane.hpp"
 #include "physics/rigid_body.hpp"
+#include "physics/step_times.hpp"
 
 #include <cstdint>
 #include <span>
@@ -56,13 +57,24 @@ public:
     /// The smallest ID in the island of each body, as of the last step.
     [[nodiscard]] std::span<const BodyId> islands() const { return islands_; }
 
+    /// How long the last step took.
+    [[nodiscard]] const StepTimes& step_times() const { return step_times_; }
+
 private:
     struct Island {
         bool active = false; // whether any body is awake
         bool still = true;   // whether all bodies have been awake and still for long enough
     };
 
+    struct BodyPair {
+        BodyId a; // smaller than b
+        BodyId b;
+    };
+
     void wake_all();
+    /// Finds the bodies that may touch, in the order of their IDs. At least one body of each pair
+    /// is active.
+    void find_pairs();
     void find_contacts();
     void add_contacts(Contact contact, const Manifold& manifold);
     /// Starts from the impulses of the last step, so that the solver converges over several steps.
@@ -75,12 +87,14 @@ private:
     std::vector<RigidBody> bodies_;
     std::vector<Plane> planes_;
     WorldSettings settings_;
+    std::vector<BodyPair> pairs_;
     std::vector<Contact> contacts_;
     std::vector<Contact> last_contacts_;   // of the step before
     std::vector<Contact> active_contacts_; // those of bodies that are awake
     std::vector<BodyId> islands_;
     std::vector<Island> island_states_; // at the index of the smallest ID in the island
     ContactSolver solver_;
+    StepTimes step_times_;
 };
 
 /// A hash of the exact poses and velocities of all bodies. Only comparable between runs of the same

@@ -5,6 +5,7 @@
 #include <catch2/matchers/catch_matchers_floating_point.hpp>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 
 using namespace impulse::physics;
@@ -292,9 +293,33 @@ TEST_CASE("Spheres stay inside a pit", "[world]") {
     }
 }
 
+TEST_CASE("The phases of a step are timed", "[world]") {
+    World world = impulse::test::sphere_pit(48, 1);
+    run(world, 120);
+    const auto start = std::chrono::steady_clock::now();
+    world.step();
+    const std::chrono::duration<float, std::milli> elapsed =
+        std::chrono::steady_clock::now() - start;
+    const StepTimes& times = world.step_times();
+    CHECK(times.broad_phase > 0.0F);
+    CHECK(times.narrow_phase > 0.0F);
+    CHECK(times.solver > 0.0F);
+    CHECK(times.integration > 0.0F);
+    CHECK(times.total() <= elapsed.count() * 1.001F);
+}
+
+TEST_CASE("A step of a sleeping world takes no time", "[world][sleeping]") {
+    World world;
+    world.add_plane({});
+    world.add_body(sphere_at({0.0F, 0.5F, 0.0F}));
+    run(world, 120);
+    REQUIRE(world.bodies()[0].asleep);
+    CHECK(world.step_times().total() == 0.0F);
+}
+
 TEST_CASE("Contacts with planes name the plane", "[world]") {
     World world;
-    impulse::test::add_pit(world, 2.0F);
+    add_pit(world, 2.0F);
     world.add_body(sphere_at({1.5F, 0.5F, -1.5F})); // in a corner
     world.step();
     REQUIRE(world.contacts().size() == 3);

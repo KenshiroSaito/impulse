@@ -12,6 +12,9 @@ namespace impulse::physics {
 
 enum class ShowerKind : std::uint8_t { spheres, boxes, mixed };
 
+/// Adds the ground y = 0 and four walls that form a square around the origin.
+void add_pit(World& world, float half_width);
+
 /// `count` bodies of random size, in layers from the height `bottom` upwards, inside a square
 /// around the origin that extends at least 1 m from its centre. They do not overlap, and boxes are
 /// turned at random. The same state of the engine gives the same bodies on every platform.

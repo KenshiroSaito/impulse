@@ -76,66 +76,89 @@ void World::apply_impulse(BodyId body, const math::Vec3& impulse, const math::Ve
 }
 
 void World::step() {
+    step_times_ = {};
     if (std::ranges::none_of(bodies_, &RigidBody::is_active)) {
         return;
     }
-    std::swap(contacts_, last_contacts_);
-    find_contacts();
-    keep_impulses();
-    // Before the bodies move, so that the contacts of sleeping bodies fit their poses exactly.
-    update_sleep();
-    solve_contacts();
+    {
+        const ScopedTimer timer(step_times_.broad_phase);
+        find_pairs();
+    }
+    {
+        const ScopedTimer timer(step_times_.narrow_phase);
+        std::swap(contacts_, last_contacts_);
+        find_contacts();
+        keep_impulses();
+    }
+    {
+        const ScopedTimer timer(step_times_.solver);
+        // Before the bodies move, so that the contacts of sleeping bodies fit their poses exactly.
+        update_sleep();
+        solve_contacts();
+    }
+    const ScopedTimer timer(step_times_.integration);
     move_bodies();
 }
+
+void World::find_pairs() {
+    // Compares the spheres around all bodies. M3b replaces this with a tree.
+    pairs_.clear();
+    const auto count = static_cast<BodyId>(bodies_.size());
+    for (BodyId a = 0; a < count; ++a) {
+        const RigidBody& body_a = bodies_[a];
+        const float radius_a = bounding_radius(body_a.shape);
+        for (BodyId b = a + 1; b < count; ++b) {
+            const RigidBody& body_b = bodies_[b];
+            const float reach = radius_a + bounding_radius(body_b.shape);
+            if ((body_a.is_active() || body_b.is_active()) &&
+                math::length_squared(body_a.pose.position - body_b.pose.position) <=
+                    reach * reach) {
+                pairs_.push_back({.a = a, .b = b});
+            }
+        }
+    }
+}
+
+namespace {
+
+/// Contacts are in the order of this key: each body meets the planes before the other bodies.
+std::tuple<BodyId, bool, std::uint32_t, BodyId> order(const Contact& contact) {
+    return {contact.body_a, contact.body_b != no_body, contact.plane, contact.body_b};
+}
+
+} // namespace
 
 void World::find_contacts() {
     contacts_.clear();
     const auto can_move = [&](BodyId body) { return body != no_body && bodies_[body].is_active(); };
-    // Bodies that do not move keep their contacts. The pairs come in the same order as in the last
-    // step, so the next contact to keep is always known.
-    auto kept = last_contacts_.cbegin();
-    const auto skip_active = [&] {
-        while (kept != last_contacts_.cend() &&
-               (can_move(kept->body_a) || can_move(kept->body_b))) {
-            ++kept;
+    // Bodies that do not move keep their contacts. Both these and the new ones come in order, so
+    // one pass merges them.
+    auto last = last_contacts_.cbegin();
+    const auto keep_contacts_before = [&](const Contact& next) {
+        for (; last != last_contacts_.cend() && order(*last) < order(next); ++last) {
+            if (!can_move(last->body_a) && !can_move(last->body_b)) {
+                contacts_.push_back(*last);
+            }
         }
     };
-    skip_active();
-    const auto keep_contacts = [&](BodyId a, BodyId b) {
-        while (kept != last_contacts_.cend() && kept->body_a == a && kept->body_b == b) {
-            contacts_.push_back(*kept);
-            ++kept;
-            skip_active();
-        }
-    };
-
-    // Compares every pair, in the order of the body IDs. M3 replaces this with a broad phase.
-    const auto count = static_cast<BodyId>(bodies_.size());
-    for (BodyId a = 0; a < count; ++a) {
+    auto pair = pairs_.cbegin();
+    for (BodyId a = 0; a < bodies_.size(); ++a) {
         const RigidBody& body_a = bodies_[a];
-        if (body_a.asleep) {
-            keep_contacts(a, no_body);
-        } else if (!body_a.is_static()) {
+        if (body_a.is_active()) {
             for (std::uint32_t plane = 0; plane < planes_.size(); ++plane) {
-                add_contacts({.body_a = a, .body_b = no_body, .plane = plane, .point = {}},
-                             collide(body_a.shape, body_a.pose, planes_[plane]));
+                const Contact contact{.body_a = a, .body_b = no_body, .plane = plane, .point = {}};
+                keep_contacts_before(contact);
+                add_contacts(contact, collide(body_a.shape, body_a.pose, planes_[plane]));
             }
         }
-        const float radius_a = bounding_radius(body_a.shape);
-        for (BodyId b = a + 1; b < count; ++b) {
-            const RigidBody& body_b = bodies_[b];
-            if (!body_a.is_active() && !body_b.is_active()) {
-                keep_contacts(a, b);
-                continue;
-            }
-            const float reach = radius_a + bounding_radius(body_b.shape);
-            if (math::length_squared(body_a.pose.position - body_b.pose.position) <=
-                reach * reach) {
-                add_contacts({.body_a = a, .body_b = b, .plane = 0, .point = {}},
-                             collide(body_a.shape, body_a.pose, body_b.shape, body_b.pose));
-            }
+        for (; pair != pairs_.cend() && pair->a == a; ++pair) {
+            const RigidBody& body_b = bodies_[pair->b];
+            const Contact contact{.body_a = a, .body_b = pair->b, .plane = 0, .point = {}};
+            keep_contacts_before(contact);
+            add_contacts(contact, collide(body_a.shape, body_a.pose, body_b.shape, body_b.pose));
         }
     }
+    keep_contacts_before(Contact{}); // the IDs of no_body come after all others
 }
 
 void World::add_contacts(Contact contact, const Manifold& manifold) {
@@ -174,18 +197,14 @@ const Contact* find_last(std::span<const Contact> last, const ContactPoint& poin
 } // namespace
 
 void World::keep_impulses() {
-    const auto pair = [](const Contact& contact) {
-        // In find_contacts(), A meets the planes before the other bodies.
-        return std::tuple(contact.body_a, contact.body_b != no_body, contact.plane, contact.body_b);
-    };
     // Both lists are in the order of the pairs, so one pass through them is enough.
     auto last = last_contacts_.begin();
     for (auto first = contacts_.begin(); first != contacts_.end();) {
-        const auto current = pair(*first);
-        const auto is_other = [&](const Contact& contact) { return pair(contact) != current; };
+        const auto current = order(*first);
+        const auto is_other = [&](const Contact& contact) { return order(contact) != current; };
         const auto end = std::find_if(first, contacts_.end(), is_other);
         last = std::find_if(last, last_contacts_.end(),
-                            [&](const Contact& contact) { return pair(contact) >= current; });
+                            [&](const Contact& contact) { return order(contact) >= current; });
         const auto last_end = std::find_if(last, last_contacts_.end(), is_other);
         const RigidBody& body = bodies_[first->body_a];
         const math::Vec3 movement = body.pose.position - body.previous_pose.position;
